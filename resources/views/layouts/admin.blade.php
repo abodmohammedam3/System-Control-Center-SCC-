@@ -26,6 +26,9 @@
         .badge-status-degraded { background-color: #ffc107; color: #212529; }
         .badge-status-offline { background-color: #6c757d; }
         .badge-status-decommissioned { background-color: #343a40; }
+        .badge-status-grace { background-color: #fd7e14; }
+        .badge-status-cancelled { background-color: #dc3545; }
+        .badge-status-pending_renewal { background-color: #0dcaf0; color: #212529; }
         code.small-code { font-size: .8em; word-break: break-all; }
     </style>
 </head>
@@ -45,6 +48,12 @@
             @endcan
             @can('installations.view')
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('installations.*') ? 'active' : '' }}" href="{{ route('installations.index') }}">{{ __('installations.nav.installations') }}</a></li>
+            @endcan
+            @can('licenses.view')
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('licenses.*') ? 'active' : '' }}" href="{{ route('licenses.index') }}">{{ __('licensing.nav.licenses') }}</a></li>
+            @endcan
+            @can('subscriptions.view')
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('subscriptions.*') ? 'active' : '' }}" href="{{ route('subscriptions.index') }}">{{ __('licensing.nav.subscriptions') }}</a></li>
             @endcan
             @can('users.view')
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}" href="{{ route('users.index') }}">{{ __('iam.nav.users') }}</a></li>
@@ -69,6 +78,13 @@
         @if (session('status'))
             <div class="alert alert-success alert-dismissible fade show" role="alert">
                 {{ session('status') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="إغلاق"></button>
+            </div>
+        @endif
+
+        @if (session('error'))
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                {{ session('error') }}
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="إغلاق"></button>
             </div>
         @endif

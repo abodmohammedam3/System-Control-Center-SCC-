@@ -75,6 +75,29 @@
 ### مؤجل من نطاق M3 (SCC-ADR-017)
 - `deployment_release_history` وعمود `deployments.installed_release_id` — مرتبطان بجدول `releases` (نطاق M9 وفق SCC-ADR-003/ADR-016)؛ يُنشأن في M9 وفق §14.
 
+## 0.م4 الجداول المنشأة فعليًا في M4 (SCC-ADR-019)
+
+### signing_keys
+مفاتيح توقيع التراخيص Ed25519 — `kid` فريد، `public_key_hex` عام للتوزيع، `private_key_encrypted` مشفر في السكون (لا يُعرض ولا يُسجل)، `status` (active/retired — التدوير عبر kid، لا حذف إطلاقاً).
+
+### licenses
+ترخيص مرتبط بالتثبيت — `status` (draft/active/grace/suspended/expired/revoked عبر Actions فقط)، `starts_at/ends_at` UTC، `grace_period_days` (افتراضي 7)، `limits` JSON (`max_devices/max_users`)، `features` لقطة المفاتيح الممكنة وقت التوقيع، `version` يزيد مع كل إعادة توقيع، `signed_token/last_issued_token_kid` آخر JWS موقّع، وأعمدة الانتقالات (activated/suspended/grace_started/expired/revoked + الأسباب). فهرس مساعد `(installation_id, status)` لقيد «ترخيص غير نهائي واحد لكل تثبيت» (القيد في الخدمة) وفهرس `(status, ends_at)` للفحص اليومي.
+
+### license_events — Append-only
+سجل تاريخي ثابت — `type` (issued/activated/renewed/extended/suspended/resumed/revoked/expired/grace_entered/expiry_warning/status_rejected)، `actor_id` (foreignId→users)، `actor_type` (user/system)، `payload` JSON. بلا updated_at وبلا مسارات تعديل أو حذف.
+
+### subscriptions
+فترة الخدمة التجارية — `status` (active/pending_renewal/expired/cancelled)، `period_start/period_end` (لا تُخلط بتواريخ الترخيص)، `license_id` اختياري (شرط: نفس التثبيت)، `external_ref`, `notes`.
+
+### subscription_events — Append-only
+`type` (created/renewed/cancelled/expired/license_linked/status_rejected) مع `payload` (التجديد يحمل successor_id).
+
+### installation_features
+تجاوز الميزة للتثبيت (FR-FEAT-002) — `is_enabled`, `source` (override في v1؛ plan محفوظ لمستقبل)، `updated_by` (foreignId→users)، فريد `(installation_id, product_feature_id)`. غياب الصف = افتراضي المنتج.
+
+### مؤجل من نطاق M4 (SCC-ADR-019)
+- جداول المالية والأجهزة (`service_plans`, `invoices`, `payments`, `devices`, ...) تُنشأ في مراحلها وفق §14.
+
 ## 1. مخزون الكيانات حسب المجال (خطة التنفيذ §5)
 
 | المجال | الجداول |
@@ -82,7 +105,7 @@
 | الهوية (M1) | `users`, `roles`, `permissions`, جداول الربط, أحداث الدخول والأمان |
 | العملاء والمنتجات (M2) | `customers`, `customer_contacts`, `customer_users`, `products`, `product_components`, `product_features`, `releases` |
 | التثبيتات والنشر (M3) | `installations`, `installation_credentials`, `deployments`, `deployment_release_history` |
-| الترخيص والاشتراك (M4) | `licenses`, `license_events`, `subscriptions`, `subscription_events`, `installation_features`, بيانات مفاتيح التوقيع |
+| الترخيص والاشتراك (M4) — **منشأة فعلياً** | `signing_keys`, `licenses`, `license_events`, `subscriptions`, `subscription_events`, `installation_features` |
 | المالية (M5) | `service_plans`, `invoices`, `invoice_items`, `payments`, `payment_allocations`, `credit_notes/refunds`, `currencies`, `exchange_rates`, `financial_events` |
 | الأجهزة والمراقبة (M6/M7/M10) | `devices`, `heartbeats`, `connection_status_history`, `alerts` |
 | الدعم والتحديث (M8/M9) | `support_sessions`, `support_authorizations`, `support_approval_tokens`, `support_events`, `connector_commands`, `update_approvals`, `update_reports` |
@@ -107,7 +130,7 @@
 
 - لا تثبيت لعميل أو منتج غير نشط — **منفذ في M3** (`CreateInstallationAction` خادمياً + قوائم المعالج تعرض النشطين فقط).
 - فريد على `(installation_id, device_uid)` في الأجهزة (M7).
-- ترخيص `active` واحد فقط لكل تثبيت — قيد تحقق في الخدمة + فهرس مساعد (M4).
+- ترخيص غير نهائي واحد لكل تثبيت (`draft/active/grace/suspended`) — **منفذ في M4** (فحص خدمة في الإصدار والتفعيل + فهرس مساعد `(installation_id, status)` وفق مواصفات البناء §5.1).
 - رقم فاتورة فريد ضمن نطاقه (M5).
 - `audit_logs` بلا واجهات تعديل أو حذف، وصلاحيات DB الإنتاجية تمنع UPDATE/DELETE عليها (M1).
 - UID فريد للتثبيت — **منفذ في M3** (فهرس فريد + توليد فقط في Action).

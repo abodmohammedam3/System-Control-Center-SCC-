@@ -21,6 +21,24 @@
 | تلاعب بإعدادات النظام | قائمة مفاتيح مغلقة + حدود عددية + صلاحية خادمية | `SettingsTest` |
 | Cross-site scripting | Blade escaping افتراضي + Bootstrap RTL موثق (SRI في M12) | — |
 
+## 0.م4 سطح أمني M4 (المطبق فعليًا ومختبرًا)
+
+| التهديد (M4) | الضوابط المطبقة | الاختبار المثبت |
+|---|---|---|
+| تزوير رمز الترخيص (Forged Token) | توقيع Ed25519 على كامل محتوى الرمز — أي تعديل محتوى أو توقيع يرفض | `LicenseTokenTest::tampered_token_is_rejected`، `foreign_signing_key_is_rejected` |
+| تعديل ادعاءات الرمز بعد التوقيع (e.g. grace=3650) | JWS Compact موقّع — إعادة تسلسل المحتوى تكسر التوقيع | `LicenseTokenTest::tampered_token_is_rejected` |
+| استخدام ترخيص تثبيت آخر (تبديل UID) | فحص ربط اختياري `expectedInstallationUid` في LicenseVerifier + الربط بالتثبيت من DB عند الحكم الخادمي | `LicenseTokenTest::license_of_another_installation_is_rejected_by_binding_check` |
+| alg confusion (HS256 بدل EdDSA) | رفض أي `alg` غير `EdDSA` خادمياً | `LicenseTokenTest::malformed_tokens_and_wrong_algorithm_are_rejected` |
+| مَسّبة التوقيع (Signature Malleability) | شرط RFC 8032: `S < L` مرفوض قبل أي حساب | `Ed25519Test` (متجهات RFC الرسمية) |
+| سرقة مفتاح التوقيع الخاص | مشفر في السكون (encrypted cast)، لا يظهر في أي استجابة أو Audit (تنقيح AuditLogger)، لا مسار HTTP للمفاتيح | فحص عدم احتواء في `LicenseLifecycleTest`، لا مسارات |
+| فقدان قدرة التوقيع | لا حذف لمفاتيح التوقيع — الاعتقاد فقط (retired)؛ النسخ الاحتياطي المشفر موثق في RUNBOOK §10 | توثيق — تنفيذ Backup كامل في M12 |
+| الترخيص المزدوج لنفس التثبيت | فحص خدمة في الإصدار والتفعيل + فهرس مساعد — الرفض يُسجل | `LicenseStateMachineTest::duplicate_*` |
+| التلاعب بحالة الترخيص عبر HTTP | آلة الحالة عبر Actions فقط، انتقالات مسجلة فقط، رفض التلاعب يُسجل خارج المعاملة | `LicenseStateMachineTest::unregistered_transitions_are_rejected_and_audited` |
+| تجاوز الميزات من واجهة (Privilege Escalation) | صلاحية `installations.features` خادمية + رفض ميزة منتج آخر | `InstallationFeatureOverridesTest::override_requires_permission`, `override_for_feature_of_another_product_is_rejected` |
+| رفع حدود الاستخدام (limits) | قائمة مفاتيح مغلقة `max_devices/max_users`، أعداد صحيحة موجبة فقط، تدخل الرمز الموقّع فلا تعدل محلياً | `StoreLicenseRequest` + `LicenseStateMachineTest::limits_are_validated_at_issue` |
+| استهلاك السماح غير المنضبط | سقف 30 يوماً لفترة السماح + عتبات تنبيه 30/14/7/1 مرة واحدة لكل عتبة | `LicenseStateMachineTest::expiry_warnings_fire_once_per_threshold` |
+| Replay رمز ترخيص قديم بعد الإبطال | الإبطال يعيد التوقيع بحالة revoked؛ القرار المحلي يرفضه فوراً؛ الكشف عند أول اتصال (قيد موثق: نظام منقطع تماماً ينتهي بالوقت بعد السماح) | `LicenseTokenTest::suspended_and_revoked_claims_change_the_local_decision` |
+
 ## 1. التهديدات والضوابط (خارطة المجموع — تُفعَّل في مراحلها)
 
 | التهديد | الضوابط |

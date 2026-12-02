@@ -3,6 +3,7 @@
 namespace App\Modules\Installations\Http\Controllers;
 
 use App\Modules\Customers\Models\Customer;
+use App\Modules\Features\Services\EffectiveFeatures;
 use App\Modules\Installations\Actions\CreateInstallationAction;
 use App\Modules\Installations\Actions\SetInstallationStatusAction;
 use App\Modules\Installations\Actions\UpdateInstallationAction;
@@ -88,6 +89,7 @@ final class InstallationController
 
         return view('installations.show', [
             'installation' => $installation,
+            'effectiveFeatures' => EffectiveFeatures::forInstallation($installation),
         ]);
     }
 

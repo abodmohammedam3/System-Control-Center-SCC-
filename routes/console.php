@@ -1,7 +1,36 @@
 <?php
 
+use App\Modules\Licensing\Actions\EvaluateLicenseStatusAction;
+use App\Modules\Licensing\Models\License;
+use App\Modules\Subscriptions\Actions\EvaluateSubscriptionStatusAction;
+use App\Modules\Subscriptions\Models\Subscription;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
+
+// فحص انتهاء التراخيص يوميًا (خطة التنفيذ §11): انتقالات السماح/الانتهاء
+// والتنبيهات عند عتبات 30/14/7/1 يومًا — كل الانتقالات آلية عبر Actions فقط.
+Schedule::call(function (): void {
+    License::query()
+        ->whereIn('status', ['active', 'grace'])
+        ->chunkById(200, function ($licenses): void {
+            foreach ($licenses as $license) {
+                app(EvaluateLicenseStatusAction::class)(null, $license);
+            }
+        });
+})->daily()->name('licensing.daily-evaluation')->onOneServer()->withoutOverlapping();
+
+// فحص انتهاء اشتراكات الفترة يوميًا (خطة التنفيذ §11)
+Schedule::call(function (): void {
+    Subscription::query()
+        ->where('status', 'active')
+        ->where('period_end', '<', now())
+        ->chunkById(200, function ($subscriptions): void {
+            foreach ($subscriptions as $subscription) {
+                app(EvaluateSubscriptionStatusAction::class)(null, $subscription);
+            }
+        });
+})->daily()->name('subscriptions.daily-evaluation')->onOneServer()->withoutOverlapping();
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

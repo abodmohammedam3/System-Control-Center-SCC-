@@ -3,6 +3,7 @@
 use App\Modules\Audit\Http\Controllers\AuditLogController;
 use App\Modules\Customers\Http\Controllers\CustomerContactController;
 use App\Modules\Customers\Http\Controllers\CustomerController;
+use App\Modules\Features\Http\Controllers\InstallationFeatureController;
 use App\Modules\IAM\Http\Controllers\DashboardController;
 use App\Modules\IAM\Http\Controllers\LoginController;
 use App\Modules\IAM\Http\Controllers\RoleController;
@@ -11,10 +12,13 @@ use App\Modules\IAM\Http\Controllers\UserController;
 use App\Modules\Installations\Http\Controllers\DeploymentController;
 use App\Modules\Installations\Http\Controllers\InstallationController;
 use App\Modules\Installations\Http\Controllers\InstallationCredentialController;
+use App\Modules\Licensing\Http\Controllers\LicenseController;
+use App\Modules\Licensing\Http\Controllers\LicenseLifecycleController;
 use App\Modules\Products\Http\Controllers\ProductComponentController;
 use App\Modules\Products\Http\Controllers\ProductController;
 use App\Modules\Products\Http\Controllers\ProductFeatureController;
 use App\Modules\Settings\Http\Controllers\SettingsController;
+use App\Modules\Subscriptions\Http\Controllers\SubscriptionController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -252,4 +256,68 @@ Route::middleware(['auth', 'user.active', 'iam.session'])->group(function (): vo
     Route::patch('/installations/{installation}/deployments/{deployment}/status', [DeploymentController::class, 'setStatus'])
         ->middleware('permission:deployments.archive')
         ->name('installations.deployments.status');
+
+    // تجاوزات ميزات التثبيت (M4، FR-FEAT-002) — تعيين/مسح عبر Actions فقط
+    Route::post('/installations/{installation}/features/override', [InstallationFeatureController::class, 'override'])
+        ->middleware('permission:installations.features')
+        ->name('installations.features.override');
+
+    Route::post('/installations/{installation}/features/clear', [InstallationFeatureController::class, 'clear'])
+        ->middleware('permission:installations.features')
+        ->name('installations.features.clear');
+
+    // التراخيص (M4) — آلة الحالة عبر Actions؛ لا مسارات حذف ولا تعديل مباشر للحالة
+    Route::get('/licenses', [LicenseController::class, 'index'])
+        ->middleware('permission:licenses.view')
+        ->name('licenses.index');
+
+    Route::get('/licenses/{license}', [LicenseController::class, 'show'])
+        ->middleware('permission:licenses.view')
+        ->name('licenses.show');
+
+    Route::get('/installations/{installation}/licenses/create', [LicenseController::class, 'create'])
+        ->middleware('permission:licenses.issue')
+        ->name('licenses.create');
+
+    Route::post('/installations/{installation}/licenses', [LicenseController::class, 'store'])
+        ->middleware('permission:licenses.issue')
+        ->name('licenses.store');
+
+    Route::post('/licenses/{license}/activate', [LicenseLifecycleController::class, 'activate'])
+        ->middleware('permission:licenses.issue')
+        ->name('licenses.activate');
+
+    Route::middleware('permission:licenses.manage')->group(function (): void {
+        Route::post('/licenses/{license}/renew', [LicenseLifecycleController::class, 'renew'])->name('licenses.renew');
+        Route::post('/licenses/{license}/extend', [LicenseLifecycleController::class, 'extend'])->name('licenses.extend');
+        Route::post('/licenses/{license}/suspend', [LicenseLifecycleController::class, 'suspend'])->name('licenses.suspend');
+        Route::post('/licenses/{license}/resume', [LicenseLifecycleController::class, 'resume'])->name('licenses.resume');
+        Route::post('/licenses/{license}/revoke', [LicenseLifecycleController::class, 'revoke'])->name('licenses.revoke');
+        Route::post('/licenses/{license}/evaluate', [LicenseLifecycleController::class, 'evaluate'])->name('licenses.evaluate');
+        Route::post('/licenses/{license}/verify', [LicenseLifecycleController::class, 'verify'])->name('licenses.verify');
+        Route::post('/licenses/{license}/token', [LicenseLifecycleController::class, 'token'])->name('licenses.token');
+    });
+
+    // الاشتراكات (M4) — سجل فترات الخدمة التجارية؛ لا تُخلط تواريخها بتواريخ الترخيص
+    Route::get('/subscriptions', [SubscriptionController::class, 'index'])
+        ->middleware('permission:subscriptions.view')
+        ->name('subscriptions.index');
+
+    Route::get('/subscriptions/{subscription}', [SubscriptionController::class, 'show'])
+        ->middleware('permission:subscriptions.view')
+        ->name('subscriptions.show');
+
+    Route::get('/installations/{installation}/subscriptions/create', [SubscriptionController::class, 'create'])
+        ->middleware('permission:subscriptions.manage')
+        ->name('subscriptions.create');
+
+    Route::post('/installations/{installation}/subscriptions', [SubscriptionController::class, 'store'])
+        ->middleware('permission:subscriptions.manage')
+        ->name('subscriptions.store');
+
+    Route::middleware('permission:subscriptions.manage')->group(function (): void {
+        Route::post('/subscriptions/{subscription}/renew', [SubscriptionController::class, 'renew'])->name('subscriptions.renew');
+        Route::post('/subscriptions/{subscription}/cancel', [SubscriptionController::class, 'cancel'])->name('subscriptions.cancel');
+        Route::post('/subscriptions/{subscription}/evaluate', [SubscriptionController::class, 'evaluate'])->name('subscriptions.evaluate');
+    });
 });

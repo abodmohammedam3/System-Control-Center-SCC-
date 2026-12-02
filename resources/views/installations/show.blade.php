@@ -141,6 +141,106 @@
         @endforeach
     @endcan
 
+    {{-- الترخيص الحالي (M4) — ترخيص غير نهائي واحد لكل تثبيت --}}
+    @php
+        $currentLicense = \App\Modules\Licensing\Models\License::query()
+            ->where('installation_id', $installation->id)
+            ->whereIn('status', \App\Modules\Licensing\Models\License::NON_TERMINAL_STATUSES)
+            ->latest('created_at')
+            ->first();
+    @endphp
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="fw-semibold">{{ __('licensing.title') }}</span>
+            @can('licenses.issue')
+                <a href="{{ route('licenses.create', $installation) }}" class="btn btn-sm btn-primary">{{ __('licensing.create') }}</a>
+            @endcan
+        </div>
+        @if ($currentLicense)
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 align-middle">
+                    <tr class="align-middle">
+                        <th class="ps-3">{{ __('licensing.status') }}</th>
+                        <td><span class="badge badge-status-{{ $currentLicense->status }}">{{ __('licensing.status_'.$currentLicense->status) }}</span></td>
+                        <th>{{ __('licensing.ends_at') }}</th>
+                        <td class="small">{{ \App\Support\Display::datetime($currentLicense->ends_at) }}</td>
+                        <th>{{ __('licensing.grace_period_days') }}</th>
+                        <td>{{ $currentLicense->grace_period_days }}</td>
+                        <th>{{ __('licensing.license_version') }}</th>
+                        <td>v{{ $currentLicense->version }}</td>
+                        <td class="pe-3 text-end"><a href="{{ route('licenses.show', $currentLicense) }}" class="btn btn-sm btn-outline-primary">{{ __('common.details') }}</a></td>
+                    </tr>
+                </table>
+            </div>
+        @else
+            <div class="card-body text-muted">{{ __('licensing.no_licenses') }}</div>
+        @endif
+    </div>
+
+    {{-- تجاوزات الميزات (M4، FR-FEAT-002) --}}
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white fw-semibold">{{ __('licensing.effective_features') }}</div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th class="ps-3">{{ __('licensing.feature_key') }}</th>
+                        <th>{{ __('licensing.feature_name') }}</th>
+                        <th>{{ __('licensing.feature_source') }}</th>
+                        <th>{{ __('licensing.status') }}</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($effectiveFeatures as $feature)
+                        <tr>
+                            <td class="ps-3"><code class="small-code">{{ $feature['key'] }}</code></td>
+                            <td>{{ $feature['name'] }}</td>
+                            <td>
+                                @if ($feature['overridden'])
+                                    <span class="badge bg-warning text-dark">{{ __('licensing.source_override') }}</span>
+                                @else
+                                    <span class="badge bg-light text-dark">{{ __('licensing.source_default') }}</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if ($feature['enabled'])
+                                    <span class="badge bg-success">{{ __('licensing.feature_on') }}</span>
+                                @else
+                                    <span class="badge bg-secondary">{{ __('licensing.feature_off') }}</span>
+                                @endif
+                            </td>
+                            <td class="pe-3 text-end">
+                                @can('installations.features')
+                                    <form method="POST" action="{{ route('installations.features.override', $installation) }}" class="d-inline">
+                                        @csrf
+                                        <input type="hidden" name="product_feature_id" value="{{ $feature['id'] }}">
+                                        <input type="hidden" name="enabled" value="{{ $feature['enabled'] ? '0' : '1' }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-{{ $feature['enabled'] ? 'secondary' : 'success' }}">
+                                            {{ $feature['enabled'] ? __('licensing.disable') : __('licensing.enable') }}
+                                        </button>
+                                    </form>
+                                    @if ($feature['overridden'])
+                                        <form method="POST" action="{{ route('installations.features.clear', $installation) }}" class="d-inline">
+                                            @csrf
+                                            <input type="hidden" name="product_feature_id" value="{{ $feature['id'] }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-dark">{{ __('licensing.clear_override') }}</button>
+                                        </form>
+                                    @endif
+                                @endcan
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5" class="text-muted ps-3">لا ميزات معرّفة لمنتج هذا التثبيت</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="card-footer bg-white text-muted small">
+            التجاوز ينعكس في لقطة الميزات داخل الترخيص الموقّع التالي (تفعيل/تجديد/تمديد/استئناف).
+        </div>
+    </div>
+
     {{-- الاعتمادات --}}
     <div class="card shadow-sm mb-3">
         <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">

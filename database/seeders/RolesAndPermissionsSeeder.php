@@ -57,6 +57,15 @@ class RolesAndPermissionsSeeder extends Seeder
         ['name' => 'deployments.create', 'title' => 'إضافة نشر لتثبيت', 'module' => 'installations'],
         ['name' => 'deployments.update', 'title' => 'تعديل نشر', 'module' => 'installations'],
         ['name' => 'deployments.archive', 'title' => 'تغيير حالة النشر', 'module' => 'installations'],
+        // صلاحيات M4 — التراخيص (خطة التنفيذ §M4، مواصفات البناء §9.2: licenses.issue)
+        ['name' => 'licenses.view', 'title' => 'عرض التراخيص', 'module' => 'licensing'],
+        ['name' => 'licenses.issue', 'title' => 'إصدار/تفعيل ترخيص', 'module' => 'licensing'],
+        ['name' => 'licenses.manage', 'title' => 'تجديد/تمديد/تعليق/استئناف/إبطال ترخيص', 'module' => 'licensing'],
+        // صلاحيات M4 — الاشتراكات
+        ['name' => 'subscriptions.view', 'title' => 'عرض الاشتراكات', 'module' => 'subscriptions'],
+        ['name' => 'subscriptions.manage', 'title' => 'إنشاء/تجديد/إلغاء اشتراك', 'module' => 'subscriptions'],
+        // صلاحيات M4 — تجاوزات ميزات التثبيت (FR-FEAT-002)
+        ['name' => 'installations.features', 'title' => 'تجاوز ميزات التثبيت (تفعيل/تعطيل/مسح)', 'module' => 'installations'],
     ];
 
     /**
@@ -79,6 +88,9 @@ class RolesAndPermissionsSeeder extends Seeder
                 'installations.view', 'installations.create', 'installations.update', 'installations.archive',
                 'credentials.view', 'credentials.create', 'credentials.revoke',
                 'deployments.view', 'deployments.create', 'deployments.update', 'deployments.archive',
+                'licenses.view', 'licenses.issue', 'licenses.manage',
+                'subscriptions.view', 'subscriptions.manage',
+                'installations.features',
             ],
         ],
         'support_agent' => [
@@ -87,12 +99,15 @@ class RolesAndPermissionsSeeder extends Seeder
             'permissions' => ['users.view', 'roles.view', 'audit.view',
                 'customers.view', 'products.view', 'components.view', 'features.view',
                 'installations.view', 'credentials.view', 'deployments.view',
+                'licenses.view', 'subscriptions.view',
             ],
         ],
         'finance_officer' => [
             'title' => 'مسؤول مالي',
-            'description' => 'الاشتراكات والفواتير والمدفوعات والتقارير المالية.',
-            'permissions' => ['audit.view', 'customers.view', 'installations.view'],
+            'description' => 'الاشتراكات والفواتير والمدفوعات والتقارير المالية، وعرض التراخيص.',
+            'permissions' => ['audit.view', 'customers.view', 'installations.view',
+                'licenses.view', 'subscriptions.view', 'subscriptions.manage',
+            ],
         ],
         'auditor' => [
             'title' => 'مدقق',
@@ -100,6 +115,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'permissions' => ['users.view', 'roles.view', 'audit.view', 'audit.export',
                 'customers.view', 'products.view', 'components.view', 'features.view',
                 'installations.view', 'credentials.view', 'deployments.view',
+                'licenses.view', 'subscriptions.view',
             ],
         ],
     ];
