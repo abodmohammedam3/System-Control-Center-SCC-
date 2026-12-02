@@ -18,6 +18,14 @@
         .badge-status-suspended { background-color: #dc3545; }
         .badge-status-maintenance { background-color: #ffc107; color: #212529; }
         .badge-status-expired { background-color: #adb5bd; }
+        .badge-status-pending_activation { background-color: #0d6efd; }
+        .badge-status-rotating { background-color: #fd7e14; }
+        .badge-status-revoked { background-color: #dc3545; }
+        .badge-status-planned { background-color: #6f42c1; }
+        .badge-status-deployed { background-color: #198754; }
+        .badge-status-degraded { background-color: #ffc107; color: #212529; }
+        .badge-status-offline { background-color: #6c757d; }
+        .badge-status-decommissioned { background-color: #343a40; }
         code.small-code { font-size: .8em; word-break: break-all; }
     </style>
 </head>
@@ -34,6 +42,9 @@
             @endcan
             @can('products.view')
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('products.*') ? 'active' : '' }}" href="{{ route('products.index') }}">{{ __('products.nav.products') }}</a></li>
+            @endcan
+            @can('installations.view')
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('installations.*') ? 'active' : '' }}" href="{{ route('installations.index') }}">{{ __('installations.nav.installations') }}</a></li>
             @endcan
             @can('users.view')
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}" href="{{ route('users.index') }}">{{ __('iam.nav.users') }}</a></li>

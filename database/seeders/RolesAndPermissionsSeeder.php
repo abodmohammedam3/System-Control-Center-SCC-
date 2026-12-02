@@ -43,6 +43,20 @@ class RolesAndPermissionsSeeder extends Seeder
         ['name' => 'features.view', 'title' => 'عرض ميزات المنتجات', 'module' => 'products'],
         ['name' => 'features.create', 'title' => 'إضافة ميزة لمنتج', 'module' => 'products'],
         ['name' => 'features.update', 'title' => 'تعديل ميزة منتج', 'module' => 'products'],
+        // صلاحيات M3 — التثبيتات
+        ['name' => 'installations.view', 'title' => 'عرض التثبيتات', 'module' => 'installations'],
+        ['name' => 'installations.create', 'title' => 'إنشاء تثبيت', 'module' => 'installations'],
+        ['name' => 'installations.update', 'title' => 'تعديل تثبيت', 'module' => 'installations'],
+        ['name' => 'installations.archive', 'title' => 'تغيير حالة التثبيت (تفعيل/تعليق/صيانة/أرشفة)', 'module' => 'installations'],
+        // صلاحيات M3 — الاعتمادات
+        ['name' => 'credentials.view', 'title' => 'عرض اعتمادات التثبيتات', 'module' => 'installations'],
+        ['name' => 'credentials.create', 'title' => 'إنشاء/تدوير اعتماد تثبيت', 'module' => 'installations'],
+        ['name' => 'credentials.revoke', 'title' => 'إلغاء اعتماد تثبيت', 'module' => 'installations'],
+        // صلاحيات M3 — عمليات النشر
+        ['name' => 'deployments.view', 'title' => 'عرض عمليات النشر', 'module' => 'installations'],
+        ['name' => 'deployments.create', 'title' => 'إضافة نشر لتثبيت', 'module' => 'installations'],
+        ['name' => 'deployments.update', 'title' => 'تعديل نشر', 'module' => 'installations'],
+        ['name' => 'deployments.archive', 'title' => 'تغيير حالة النشر', 'module' => 'installations'],
     ];
 
     /**
@@ -62,6 +76,9 @@ class RolesAndPermissionsSeeder extends Seeder
                 'products.view', 'products.create', 'products.update', 'products.archive',
                 'components.view', 'components.create', 'components.update', 'components.archive',
                 'features.view', 'features.create', 'features.update',
+                'installations.view', 'installations.create', 'installations.update', 'installations.archive',
+                'credentials.view', 'credentials.create', 'credentials.revoke',
+                'deployments.view', 'deployments.create', 'deployments.update', 'deployments.archive',
             ],
         ],
         'support_agent' => [
@@ -69,18 +86,20 @@ class RolesAndPermissionsSeeder extends Seeder
             'description' => 'عرض الأنظمة والحالات، وطلب جلسات الدعم، وتنفيذ ما تسمح به Scopes الجلسة فقط.',
             'permissions' => ['users.view', 'roles.view', 'audit.view',
                 'customers.view', 'products.view', 'components.view', 'features.view',
+                'installations.view', 'credentials.view', 'deployments.view',
             ],
         ],
         'finance_officer' => [
             'title' => 'مسؤول مالي',
             'description' => 'الاشتراكات والفواتير والمدفوعات والتقارير المالية.',
-            'permissions' => ['audit.view', 'customers.view'],
+            'permissions' => ['audit.view', 'customers.view', 'installations.view'],
         ],
         'auditor' => [
             'title' => 'مدقق',
             'description' => 'قراءة فقط لكل شيء بما فيه سجل التدقيق، دون أي تعديل.',
             'permissions' => ['users.view', 'roles.view', 'audit.view', 'audit.export',
                 'customers.view', 'products.view', 'components.view', 'features.view',
+                'installations.view', 'credentials.view', 'deployments.view',
             ],
         ],
     ];

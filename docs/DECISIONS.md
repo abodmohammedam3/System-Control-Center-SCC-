@@ -179,3 +179,25 @@
 - **Alternatives considered:** إنشاء `customer_users` و`releases` مبكرًا لمطابقة §5.2 حرفيًا — رفض لأنه يخالف §14 (أنشئ الجدول عند مرحلته)؛ الحذف الفعلي للسجلات الخاطئة — رفض لاتساق ADR-013؛ وحدة Components/Features مستقلة — رفض لتضخم البنية دون فائدة.
 - **Consequences:** M3 (التثبيتات) سيشترط عميلًا ومنتجًا بحالة active (قاعدة §4.4 تُنفذ حينها)؛ M4 سيربط الميزات بـ`installation_features` مع دعم default/override؛ رفع الـULID يبدأ فعليًا في Audit `entity_id` النصي (جاهز منذ M1).
 - **Related requirements:** خطة التنفيذ §1.3، §4.2، §4.3، §5.2، §7، §8-M2، §14؛ مواصفات البناء §5، FR-CUST، FR-PROD، FR-COMP، FR-FEAT-001.
+
+---
+
+# قرارات المرحلة M3 (2026-12-03)
+
+## SCC-ADR-017 — نطاق جداول M3 واعتمادات التدوير وآلة حالة النشر
+
+- **Status:** Accepted (بتوجيه المستخدم «ابدا ب المرحله M3» مع الصلاحيات الكاملة في 2026-12-03)
+- **Date:** 2026-12-03
+- **Context:** نطاق M3 وفق خطة التنفيذ §8: معالج إنشاء التثبيت، UID، Credentials، Deployments، حالات التثبيت، تدوير الأسرار، Audit. §5.3 يسرد المجال: `installations, installation_credentials, deployments, deployment_release_history`، ومواصفات البناء §6.1 تعرّف آلة حالة التثبيت بينما لا تعرّف آلة مستقلة لحالة النشر، و§4.8 تطلب تدويرًا بفترة تداخل وسرًا يُعرض مرة واحدة.
+- **Decision:**
+  1. تُنشأ في M3 ثلاثة جداول فقط: `installations` (مع `uid` فريد 26)، `installation_credentials`، `deployments`. جدول `deployment_release_history` وعمود `installed_release_id` يؤجلان إلى M9 لأنهما مرتبطان بجدول `releases` (نطاق M9 وفق SCC-ADR-003/ADR-016، و§14).
+  2. آلة حالة التثبيت وفق مواصفات البناء §6.1: `pending_activation → active/archived`، `active → suspended/maintenance/archived`، `suspended/maintenance → active/archived`، `expired → active/archived`، `archived` نهائي. **الوصول إلى/الخروج من `expired` آلي عبر محرك التراخيص في M4 ولا يُقبل يدوياً** (يرفض ويسجل). تفعيل `pending_activation → active` يدوي للمدير في M3، وسيضاف شرط «وجود ترخيص صالح» في M4.
+  3. آلة حالة النشر تُعرَّف هنا لأول مرة (المواصفة لم تعرّفها): `planned → deployed/decommissioned`، `deployed → degraded/offline/decommissioned`، `degraded → deployed/offline/decommissioned`، `offline → deployed/degraded/decommissioned`، `decommissioned` نهائي وغير قابل للتعديل. سبب إلزامي لكل انتقال.
+  4. **الاعتمادات:** السر 32 بايت عشوائي (64 hex)، يُخزَّن مشفراً في السكون (`encrypted` cast) — لا Hash — لأن التحقق في M6 (HMAC-SHA256 وفق §4.8) يحتاج القيمة الأصلية لإعادة حساب التوقيع؛ والمواصفة §11 تصرح «أسرار التثبيتات تُخزَّن مشفّرة». السر يُعرض نصًا مرة واحدة عبر flash للجلسة، لا مسار استرجاع، وسجل التدقيق يوثق `key_id` فقط (`SensIVE_KEYS` في AuditLogger يحجب أي مفتاح بالغلط).
+  5. التدوير: ينشئ اعتماداً جديداً `active` ويحوّل القديم إلى `rotating` مع `expires_at = now + scc.credentials.rotation_overlap_hours` (افتراضي 48 ساعة) — مفتاحان صالحان أثناء التداخل وفق مواصفات البناء §5؛ الإلغاء `revoked` نهائي ويمنع الاستخدام عبر `isUsable()`، والفرض الفعلي على طلبات Connector في وسيط M6.
+  6. قواعد خادمية: لا تثبيت لعميل/منتج غير `active` (يرفض في Action ويُفرض أيضاً بعرض النشطين فقط في المعالج)، `uid` ليس mass-assignable ويولَّد في Action فقط، مكون النشر يجب أن يتبع منتج التثبيت، وتعليق تثبيت واحد لا يمس تثبيتات أخرى.
+  7. الصلاحيات الجديدة: `installations.view/create/update/archive`, `credentials.view/create/revoke`, `deployments.view/create/update/archive` — مدير العمليات الكل، الدعم والمدقق والمالي قراءة (المالي `installations.view` تمهيداً لشاشات M5).
+  8. **إصلاح خلل كامن من M1** اكتشفه حجم اختبارات M3: `User::permissionNames()` كان يستخدم `static $cache` بمفتاح `spl_object_id` — يُعاد استخدام المعرف بعد تحرير كائن سابق فتُلوّث الصلاحيات المخزنة مستخدم آخر. صار الكاش على مستوى النسخة مع تنظيفه في `refresh()`.
+- **Alternatives considered:** تخزين السر Hash فقط (sha256) — رفض: يمنع التحقق HMAC في M6 ويخالف صريح المواصفة §11؛ إنشاء `deployment_release_history` و`installed_release_id` في M3 — رفض: FK على جدول غير موجود يخالف §14؛ جدولة انتهاء `rotating` آلياً الآن — رفض: المهمة المجدولة للمراقبة نطاق M10، والإلغاء اليدوي كافٍ في M3؛ ترك `static $cache` كما هو — رفض: عطل متقطع للصلاحيات يخالف Deny-by-default.
+- **Consequences:** M4 يضيف شرط الترخيص للتفعيل وآلة `expired` الفعلية و`installation_features`؛ M6 يستهلك `isUsable()` و`key_id` في الوسيط ويربط الطلب بالتثبيت من المفتاح المصادق عليه؛ تشغيل اختبارات أطول لم يعد يعتمد على معرفات كائنات معاد استخدامها.
+- **Related requirements:** خطة التنفيذ §4.4، §4.8، §5.3، §7، §8-M3، §14؛ مواصفات البناء §5، §6.1، §11، FR-INST، FR-DEP.

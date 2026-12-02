@@ -17,6 +17,9 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use Auditable, HasFactory, Notifiable;
 
+    /** كاش الصلاحيات الفعالة على مستوى النسخة — يُنظّف في refresh() (انظر permissionNames). */
+    private ?Collection $effectivePermissionNames = null;
+
     protected $fillable = [
         'name',
         'email',
@@ -90,17 +93,17 @@ class User extends Authenticatable
 
     /**
      * أسماء الصلاحيات الفعالة: عبر الأدوار + الصلاحيات المباشرة.
-     * محمّلة مرة واحدة لكل نسخة نموذج (Memoized).
+     * محمّلة مرة واحدة لكل نسخة نموذج (Memoized على مستوى النسخة).
      */
     public function permissionNames(): Collection
     {
-        static $cache = [];
-
-        $key = spl_object_id($this);
-
-        if (! isset($cache[$key])) {
+        // كاش على مستوى النسخة (لا static عبر الكائنات): spl_object_id يُعاد استخدامه
+        // بعد تحرير كائنات سابقة، فتُلوّث مصفوفة static صلاحيات مستخدم آخر — خلل كامن
+        // من M1 ظهر عمليًا مع حجم اختبارات M3. لا استعلامات إضافية بعد التحميل الأول
+        // لأن loadMissing يتخطى العلاقات المحمّلة مسبقًا.
+        if ($this->effectivePermissionNames === null) {
             $this->loadMissing('roles.permissions', 'permissions');
-            $cache[$key] = $this->roles
+            $this->effectivePermissionNames = $this->roles
                 ->flatMap(fn (Role $role) => $role->permissions)
                 ->pluck('name')
                 ->merge($this->permissions->pluck('name'))
@@ -108,7 +111,14 @@ class User extends Authenticatable
                 ->values();
         }
 
-        return $cache[$key];
+        return $this->effectivePermissionNames;
+    }
+
+    public function refresh($with = [], ?callable $callback = null)
+    {
+        $this->effectivePermissionNames = null;
+
+        return parent::refresh($with, $callback);
     }
 
     public function hasPermission(string $name): bool

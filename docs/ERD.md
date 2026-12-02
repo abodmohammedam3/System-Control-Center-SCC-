@@ -1,6 +1,6 @@
 # SCC — نموذج البيانات (ERD)
 
-> **الحالة في M2:** جداول الهوية والتدقيق والإعدادات (M1) وجداول العملاء والمنتجات والمكونات والميزات (M2) منشأة فعليًا وتحت اختبارات. الجداول الوظيفية الأخرى لا تُنشأ إلا في مراحلها (ممنوع صراحة — خطة التنفيذ §14)، ويُحدَّث هذا الملف مع كل دفعة migrations.
+> **الحالة في M3:** جداول الهوية والتدقيق والإعدادات (M1)، العملاء والمنتجات والمكونات والميزات (M2)، والتثبيتات والاعتمادات وعمليات النشر (M3) منشأة فعليًا وتحت اختبارات. الجداول الوظيفية الأخرى لا تُنشأ إلا في مراحلها (ممنوع صراحة — خطة التنفيذ §14)، ويُحدَّث هذا الملف مع كل دفعة migrations.
 
 ## 0. الجداول المنشأة فعليًا (M1)
 
@@ -54,6 +54,27 @@
 - `customer_users` — لا استخدام وظيفي لها في v1 (لا بوابة عميل، خطة التنفيذ §1.3)؛ تُنشأ عند الحاجة وفق §14.
 - `releases` — نطاق M9 (Releases / Updates / Approval)؛ لن تُنشأ قبل مرحلتها.
 
+## 0.م3 الجداول المنشأة فعليًا في M3
+
+### installations
+- `id` ULID, `uid` (26, **فريد** — المعرّف الخارجي للتثبيت), `customer_id` (FK customers, restrict), `product_id` (FK products, restrict), `name` (150), `status` (pending_activation/active/suspended/maintenance/expired/archived — مفهرس، الافتراضي pending_activation), `db_strategy` (shared_database/database_per_tenant، الافتراضي shared_database), `tenant_id` (100, nullable — معرف وصفي لنظام العميل فقط، لا يستعلم SCC من قواعد العملاء), `activated_at`, `suspended_at`, `suspend_reason`, `maintenance_started_at`, `maintenance_until`, `maintenance_reason`, `heartbeat_interval_sec` (smallint, الافتراضي 300 — §4.10), `offline_after_missed` (smallint, الافتراضي 3), `notes`, `timestamps` + `softDeletes`.
+- آلة الحالة (مواصفات البناء §6.1): `pending_activation → active/archived`، `active → suspended/maintenance/archived`، `suspended → active/archived`، `maintenance → active/archived`، `expired → active/archived` (مدرجة لاكتمال الآلة؛ الوصول إلى/الخروج من expired آلي عبر محرك التراخيص M4 ولا يُقبل يدوياً)، و`archived` نهائي. الانتقالات فقط عبر `SetInstallationStatusAction` مع سبب إلزامي، والانتقالات غير المسجلة تُرفض وتُسجل (`installations.status_rejected`).
+- لا يُنشأ تثبيت إلا لعميل `active` ومنتج `active` — يُفرض خادمياً في `CreateInstallationAction`.
+- `uid` ليس mass-assignable — يولَّد في `CreateInstallationAction` فقط (ULID).
+
+### installation_credentials
+- `id` ULID, `installation_id` (FK installations, cascade), `key_id` (64, **فريد** — صيغة `scc_<ulid32>`، يُرسل لاحقاً في ترويسة X-SCC-Key-Id في M6), `secret_encrypted` (نص — السر مشفر في السكون عبر Laravel encrypted cast), `status` (active/rotating/revoked — مفهرس), `expires_at`, `last_used_at`, `rotated_at`, `revoked_at`, `revoked_reason`, `timestamps` + `softDeletes`.
+- السر يُعرض نصًا **مرة واحدة** عند الإنشاء/التدوير (flash عبر الجلسة) ولا يوجد أي مسار استرجاع؛ سجل التدقيق يوثق `key_id` فقط ولا يحتوي السر.
+- التدوير: ينشئ اعتماداً جديداً `active` ويجعل القديم `rotating` مع `expires_at = now + scc.credentials.rotation_overlap_hours` (افتراضي 48 ساعة) — مفتاحان صالحان أثناء التداخل (مواصفات البناء §5، خطة التنفيذ §4.8). `revoked` حالة نهائية تمنع الاستخدام خادمياً عبر `isUsable()`.
+
+### deployments
+- `id` ULID, `installation_id` (FK installations, cascade), `component_id` (FK product_components, restrict), `hosting_type` (customer_hosted/provider_hosted — مفهرس), `isolation` (shared_environment/dedicated_environment), `base_url` (255, nullable), `version` (50, nullable — نص إصدار النشر حتى M9), `status` (planned/deployed/degraded/offline/decommissioned — مفهرس), `notes`, `timestamps` + `softDeletes`.
+- آلة حالة النشر (SCC-ADR-017): `planned → deployed/decommissioned`، `deployed → degraded/offline/decommissioned`، `degraded → deployed/offline/decommissioned`، `offline → deployed/degraded/decommissioned`، و`decommissioned` نهائي وغير قابل للتعديل. عبر `SetDeploymentStatusAction` مع سبب إلزامي.
+- قيد سلامة: المكون يجب أن يتبع منتج التثبيت نفسه (يُفرض في `CreateDeploymentAction`/`UpdateDeploymentAction`).
+
+### مؤجل من نطاق M3 (SCC-ADR-017)
+- `deployment_release_history` وعمود `deployments.installed_release_id` — مرتبطان بجدول `releases` (نطاق M9 وفق SCC-ADR-003/ADR-016)؛ يُنشأن في M9 وفق §14.
+
 ## 1. مخزون الكيانات حسب المجال (خطة التنفيذ §5)
 
 | المجال | الجداول |
@@ -84,8 +105,11 @@
 
 ## 4. قيود سلامة معلومة مسبقًا (تُنفذ في مراحلها)
 
-- لا تثبيت لعميل أو منتج غير نشط (M3).
+- لا تثبيت لعميل أو منتج غير نشط — **منفذ في M3** (`CreateInstallationAction` خادمياً + قوائم المعالج تعرض النشطين فقط).
 - فريد على `(installation_id, device_uid)` في الأجهزة (M7).
 - ترخيص `active` واحد فقط لكل تثبيت — قيد تحقق في الخدمة + فهرس مساعد (M4).
 - رقم فاتورة فريد ضمن نطاقه (M5).
 - `audit_logs` بلا واجهات تعديل أو حذف، وصلاحيات DB الإنتاجية تمنع UPDATE/DELETE عليها (M1).
+- UID فريد للتثبيت — **منفذ في M3** (فهرس فريد + توليد فقط في Action).
+- الاعتماد مرتبط بتثبيته — **منفذ في M3** (FK + فحص في Rotate/Revoke).
+- إلغاء الاعتماد يمنع استخدامه — **منفذ في M3** (`revoked` نهائية + `isUsable()`؛ الفرض الفعلي على طلبات Connector في وسيط M6).

@@ -8,6 +8,9 @@ use App\Modules\IAM\Http\Controllers\LoginController;
 use App\Modules\IAM\Http\Controllers\RoleController;
 use App\Modules\IAM\Http\Controllers\TwoFactorController;
 use App\Modules\IAM\Http\Controllers\UserController;
+use App\Modules\Installations\Http\Controllers\DeploymentController;
+use App\Modules\Installations\Http\Controllers\InstallationController;
+use App\Modules\Installations\Http\Controllers\InstallationCredentialController;
 use App\Modules\Products\Http\Controllers\ProductComponentController;
 use App\Modules\Products\Http\Controllers\ProductController;
 use App\Modules\Products\Http\Controllers\ProductFeatureController;
@@ -185,4 +188,68 @@ Route::middleware(['auth', 'user.active', 'iam.session'])->group(function (): vo
     Route::put('/products/{product}/features/{feature}', [ProductFeatureController::class, 'update'])
         ->middleware('permission:features.update')
         ->name('products.features.update');
+
+    // التثبيتات (M3) — لا مسارات حذف؛ الحالات عبر installations.archive فقط
+    Route::get('/installations', [InstallationController::class, 'index'])
+        ->middleware('permission:installations.view')
+        ->name('installations.index');
+
+    Route::get('/installations/create', [InstallationController::class, 'create'])
+        ->middleware('permission:installations.create')
+        ->name('installations.create');
+
+    Route::post('/installations', [InstallationController::class, 'store'])
+        ->middleware('permission:installations.create')
+        ->name('installations.store');
+
+    Route::get('/installations/{installation}', [InstallationController::class, 'show'])
+        ->middleware('permission:installations.view')
+        ->name('installations.show');
+
+    Route::middleware('permission:installations.update')->group(function (): void {
+        Route::get('/installations/{installation}/edit', [InstallationController::class, 'edit'])->name('installations.edit');
+        Route::put('/installations/{installation}', [InstallationController::class, 'update'])->name('installations.update');
+    });
+
+    Route::patch('/installations/{installation}/status', [InstallationController::class, 'setStatus'])
+        ->middleware('permission:installations.archive')
+        ->name('installations.status');
+
+    // اعتمادات التثبيت (M3) — السر يعرض مرة واحدة عند الإنشاء/التدوير فقط
+    Route::get('/installations/{installation}/credentials/create', [InstallationCredentialController::class, 'create'])
+        ->middleware('permission:credentials.create')
+        ->name('installations.credentials.create');
+
+    Route::post('/installations/{installation}/credentials', [InstallationCredentialController::class, 'store'])
+        ->middleware('permission:credentials.create')
+        ->name('installations.credentials.store');
+
+    Route::post('/installations/{installation}/credentials/{credential}/rotate', [InstallationCredentialController::class, 'rotate'])
+        ->middleware('permission:credentials.create')
+        ->name('installations.credentials.rotate');
+
+    Route::post('/installations/{installation}/credentials/{credential}/revoke', [InstallationCredentialController::class, 'revoke'])
+        ->middleware('permission:credentials.revoke')
+        ->name('installations.credentials.revoke');
+
+    // عمليات النشر (M3) — كل مكون قد يكون على خادم مختلف
+    Route::get('/installations/{installation}/deployments/create', [DeploymentController::class, 'create'])
+        ->middleware('permission:deployments.create')
+        ->name('installations.deployments.create');
+
+    Route::post('/installations/{installation}/deployments', [DeploymentController::class, 'store'])
+        ->middleware('permission:deployments.create')
+        ->name('installations.deployments.store');
+
+    Route::get('/installations/{installation}/deployments/{deployment}/edit', [DeploymentController::class, 'edit'])
+        ->middleware('permission:deployments.update')
+        ->name('installations.deployments.edit');
+
+    Route::put('/installations/{installation}/deployments/{deployment}', [DeploymentController::class, 'update'])
+        ->middleware('permission:deployments.update')
+        ->name('installations.deployments.update');
+
+    Route::patch('/installations/{installation}/deployments/{deployment}/status', [DeploymentController::class, 'setStatus'])
+        ->middleware('permission:deployments.archive')
+        ->name('installations.deployments.status');
 });
