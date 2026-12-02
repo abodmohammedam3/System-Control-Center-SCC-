@@ -1,11 +1,16 @@
 <?php
 
 use App\Modules\Audit\Http\Controllers\AuditLogController;
+use App\Modules\Customers\Http\Controllers\CustomerContactController;
+use App\Modules\Customers\Http\Controllers\CustomerController;
 use App\Modules\IAM\Http\Controllers\DashboardController;
 use App\Modules\IAM\Http\Controllers\LoginController;
 use App\Modules\IAM\Http\Controllers\RoleController;
 use App\Modules\IAM\Http\Controllers\TwoFactorController;
 use App\Modules\IAM\Http\Controllers\UserController;
+use App\Modules\Products\Http\Controllers\ProductComponentController;
+use App\Modules\Products\Http\Controllers\ProductController;
+use App\Modules\Products\Http\Controllers\ProductFeatureController;
 use App\Modules\Settings\Http\Controllers\SettingsController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -83,4 +88,101 @@ Route::middleware(['auth', 'user.active', 'iam.session'])->group(function (): vo
     Route::put('/settings', [SettingsController::class, 'update'])
         ->middleware('permission:settings.manage')
         ->name('settings.update');
+
+    // العملاء (M2) — لا مسارات حذف؛ الحالات عبر customers.archive فقط
+    // المسارات الثابتة قبل {customer} لتفادي التقاط "create" كمعرف
+    Route::get('/customers', [CustomerController::class, 'index'])
+        ->middleware('permission:customers.view')
+        ->name('customers.index');
+
+    Route::get('/customers/create', [CustomerController::class, 'create'])
+        ->middleware('permission:customers.create')
+        ->name('customers.create');
+
+    Route::post('/customers', [CustomerController::class, 'store'])
+        ->middleware('permission:customers.create')
+        ->name('customers.store');
+
+    Route::get('/customers/{customer}', [CustomerController::class, 'show'])
+        ->middleware('permission:customers.view')
+        ->name('customers.show');
+
+    Route::middleware('permission:customers.update')->group(function (): void {
+        Route::get('/customers/{customer}/edit', [CustomerController::class, 'edit'])->name('customers.edit');
+        Route::put('/customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
+
+        // جهات الاتصال — جزء من إدارة العميل
+        Route::post('/customers/{customer}/contacts', [CustomerContactController::class, 'store'])->name('customers.contacts.store');
+        Route::get('/customers/{customer}/contacts/{contact}/edit', [CustomerContactController::class, 'edit'])->name('customers.contacts.edit');
+        Route::put('/customers/{customer}/contacts/{contact}', [CustomerContactController::class, 'update'])->name('customers.contacts.update');
+        Route::delete('/customers/{customer}/contacts/{contact}', [CustomerContactController::class, 'destroy'])->name('customers.contacts.destroy');
+    });
+
+    Route::patch('/customers/{customer}/status', [CustomerController::class, 'setStatus'])
+        ->middleware('permission:customers.archive')
+        ->name('customers.status');
+
+    // المنتجات (M2) — لا مسارات حذف؛ الحالات عبر products.archive فقط
+    Route::get('/products', [ProductController::class, 'index'])
+        ->middleware('permission:products.view')
+        ->name('products.index');
+
+    Route::get('/products/create', [ProductController::class, 'create'])
+        ->middleware('permission:products.create')
+        ->name('products.create');
+
+    Route::post('/products', [ProductController::class, 'store'])
+        ->middleware('permission:products.create')
+        ->name('products.store');
+
+    Route::get('/products/{product}', [ProductController::class, 'show'])
+        ->middleware('permission:products.view')
+        ->name('products.show');
+
+    Route::middleware('permission:products.update')->group(function (): void {
+        Route::get('/products/{product}/edit', [ProductController::class, 'edit'])->name('products.edit');
+        Route::put('/products/{product}', [ProductController::class, 'update'])->name('products.update');
+    });
+
+    Route::patch('/products/{product}/status', [ProductController::class, 'setStatus'])
+        ->middleware('permission:products.archive')
+        ->name('products.status');
+
+    // مكونات المنتج (M2)
+    Route::get('/products/{product}/components/create', [ProductComponentController::class, 'create'])
+        ->middleware('permission:components.create')
+        ->name('products.components.create');
+
+    Route::post('/products/{product}/components', [ProductComponentController::class, 'store'])
+        ->middleware('permission:components.create')
+        ->name('products.components.store');
+
+    Route::get('/products/{product}/components/{component}/edit', [ProductComponentController::class, 'edit'])
+        ->middleware('permission:components.update')
+        ->name('products.components.edit');
+
+    Route::put('/products/{product}/components/{component}', [ProductComponentController::class, 'update'])
+        ->middleware('permission:components.update')
+        ->name('products.components.update');
+
+    Route::patch('/products/{product}/components/{component}/status', [ProductComponentController::class, 'setStatus'])
+        ->middleware('permission:components.archive')
+        ->name('products.components.status');
+
+    // ميزات المنتج (M2)
+    Route::get('/products/{product}/features/create', [ProductFeatureController::class, 'create'])
+        ->middleware('permission:features.create')
+        ->name('products.features.create');
+
+    Route::post('/products/{product}/features', [ProductFeatureController::class, 'store'])
+        ->middleware('permission:features.create')
+        ->name('products.features.store');
+
+    Route::get('/products/{product}/features/{feature}/edit', [ProductFeatureController::class, 'edit'])
+        ->middleware('permission:features.update')
+        ->name('products.features.edit');
+
+    Route::put('/products/{product}/features/{feature}', [ProductFeatureController::class, 'update'])
+        ->middleware('permission:features.update')
+        ->name('products.features.update');
 });

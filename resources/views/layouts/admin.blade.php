@@ -12,6 +12,9 @@
         .sidebar .nav-link.active, .sidebar .nav-link:hover { color: #fff; background: rgba(255,255,255,.12); }
         .badge-status-active { background-color: #198754; }
         .badge-status-disabled { background-color: #6c757d; }
+        .badge-status-archived { background-color: #343a40; }
+        .badge-status-draft { background-color: #6c757d; }
+        .badge-status-retired { background-color: #343a40; }
         .badge-status-suspended { background-color: #dc3545; }
         .badge-status-maintenance { background-color: #ffc107; color: #212529; }
         .badge-status-expired { background-color: #adb5bd; }
@@ -26,6 +29,12 @@
         </a>
         <ul class="nav nav-pills flex-column gap-1 mb-auto">
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}">{{ __('iam.nav.dashboard') }}</a></li>
+            @can('customers.view')
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('customers.*') ? 'active' : '' }}" href="{{ route('customers.index') }}">{{ __('customers.nav.customers') }}</a></li>
+            @endcan
+            @can('products.view')
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('products.*') ? 'active' : '' }}" href="{{ route('products.index') }}">{{ __('products.nav.products') }}</a></li>
+            @endcan
             @can('users.view')
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}" href="{{ route('users.index') }}">{{ __('iam.nav.users') }}</a></li>
             @endcan

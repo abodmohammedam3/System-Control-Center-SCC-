@@ -1,0 +1,90 @@
+<?php
+
+// ترجمات وحدة المنتجات والمكونات والميزات — العربية
+return [
+    'nav' => [
+        'products' => 'المنتجات',
+    ],
+
+    'title' => 'المنتجات',
+    'add' => 'إضافة منتج',
+    'search' => 'بحث بالاسم أو الكود...',
+    'all' => 'كل الحالات',
+
+    'code' => 'الكود',
+    'name' => 'الاسم',
+    'description' => 'الوصف',
+    'current_version' => 'الإصدار الحالي',
+    'status' => 'الحالة',
+    'components_count' => 'المكونات',
+    'created_at' => 'تاريخ الإنشاء',
+
+    'draft' => 'مسودة',
+    'active' => 'نشط',
+    'retired' => 'متقاعد',
+
+    'details' => 'بيانات المنتج',
+    'create_title' => 'إضافة منتج جديد',
+    'edit_title' => 'تعديل بيانات المنتج',
+    'save' => 'حفظ',
+    'cancel' => 'إلغاء',
+    'edit' => 'تعديل',
+    'view' => 'عرض',
+    'no_records' => 'لا توجد منتجات بعد.',
+    'optional' => 'اختياري',
+    'code_hint' => 'أحرف لاتينية وأرقام وشرطات فقط. لا يتغير بعد التفعيل.',
+
+    'created' => 'تم إنشاء المنتج بنجاح.',
+    'updated' => 'تم تحديث بيانات المنتج.',
+    'status_changed' => 'تم تغيير حالة المنتج.',
+    'activate' => 'تفعيل',
+    'retire' => 'إعداد تقاعد',
+    'status_action' => 'تغيير حالة المنتج',
+    'reason' => 'السبب (إلزامي ويُسجل في سجل التدقيق)',
+    'retire_warning' => 'التقاعد نهائي: لن يُنشأ على هذا المنتج تثبيتات أو مكونات جديدة.',
+
+    'invalid_status' => 'حالة غير معروفة.',
+    'invalid_transition' => 'انتقال الحالة من ":from" إلى ":to" غير مسموح.',
+    'code_format' => 'صيغة الكود غير صحيحة — الأحرف اللاتينية والأرقام و_ و- فقط.',
+    'code_immutable' => 'لا يمكن تعديل كود منتج نشط أو متقاعد.',
+
+    // المكونات
+    'components' => 'المكونات',
+    'component_add' => 'إضافة مكون',
+    'component_edit' => 'تعديل المكون',
+    'component_added' => 'تمت إضافة المكون.',
+    'component_updated' => 'تم تحديث المكون.',
+    'component_status_changed' => 'تم تغيير حالة المكون.',
+    'component_none' => 'لا توجد مكونات لهذا المنتج بعد.',
+    'component_name' => 'اسم المكون',
+    'component_type' => 'النوع',
+    'component_is_required' => 'مكون إلزامي',
+    'component_is_optional' => 'مكون اختياري',
+    'component_required' => 'إلزامي',
+    'component_optional' => 'اختياري',
+    'component_version' => 'إصدار المكون',
+
+    'type_backend_api' => 'Backend/API',
+    'type_web' => 'ويب',
+    'type_android' => 'أندرويد',
+    'type_ios' => 'iOS',
+    'type_desktop' => 'سطح المكتب',
+    'type_flutter' => 'Flutter',
+
+    // الميزات
+    'features' => 'الميزات',
+    'feature_add' => 'إضافة ميزة',
+    'feature_edit' => 'تعديل الميزة',
+    'feature_added' => 'تمت إضافة الميزة.',
+    'feature_updated' => 'تم تحديث الميزة.',
+    'feature_none' => 'لا توجد ميزات لهذا المنتج بعد.',
+    'feature_key' => 'المفتاح الثابت',
+    'feature_name' => 'اسم الميزة',
+    'feature_default' => 'مفعّلة افتراضياً',
+    'feature_default_on' => 'افتراضياً مفعّلة',
+    'feature_default_off' => 'افتراضياً معطّلة',
+    'feature_key_hint' => 'أحرف صغيرة لاتينية وأرقام و_ . - فقط — يُربط لاحقاً بالتراخيص في M4.',
+    'feature_key_immutable' => 'مفتاح الميزة ثابت ولا يمكن تعديله بعد الإنشاء.',
+    'feature_key_exists' => 'هذا المفتاح مستخدم بالفعل في هذا المنتج.',
+    'feature_key_format' => 'صيغة المفتاح غير صحيحة — الأحرف الصغيرة اللاتينية والأرقام و _ . - فقط.',
+];

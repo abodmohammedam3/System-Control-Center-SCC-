@@ -1,6 +1,6 @@
 # SCC — نموذج البيانات (ERD)
 
-> **الحالة في M1:** جداول الهوية والتدقيق والإعدادات منشأة فعليًا وتحت اختبارات. الجداول الوظيفية الأخرى لا تُنشأ إلا في مراحلها (ممنوع صراحة — خطة التنفيذ §14)، ويُحدَّث هذا الملف مع كل دفعة migrations.
+> **الحالة في M2:** جداول الهوية والتدقيق والإعدادات (M1) وجداول العملاء والمنتجات والمكونات والميزات (M2) منشأة فعليًا وتحت اختبارات. الجداول الوظيفية الأخرى لا تُنشأ إلا في مراحلها (ممنوع صراحة — خطة التنفيذ §14)، ويُحدَّث هذا الملف مع كل دفعة migrations.
 
 ## 0. الجداول المنشأة فعليًا (M1)
 
@@ -24,6 +24,35 @@
 ### settings
 - `key` (مفتاح أساسي نصي), `value` (JSON), `scope` (global), `updated_by` (FK users, nullable), timestamps.
 - المفاتيح المسموحة وحدودها في `config/scc.php` — القيم الافتراضية تُبذر وفق القسم 11 من مواصفات البناء.
+
+## 0.م2 الجداول المنشأة فعليًا في M2
+
+### customers
+- `id` ULID (مفتاح أساسي، SCC-ADR-014), `name` (150), `legal_name` (200, nullable), `contact_name` (150, nullable), `email` (150, nullable), `phone` (50, nullable), `country` (100, nullable), `status` (active/disabled/archived — مفهرس، الافتراضي active), `notes` (نص, nullable), `timestamps` + `softDeletes`.
+- آلة الحالة (SCC-ADR-016): `active → disabled/archived`، `disabled → active/archived`، و`archived` نهائي. الانتقالات فقط عبر `SetCustomerStatusAction` مع سبب إلزامي يُسجل في Audit، وأي انتقال غير مسجل يُرفض ويُسجل (`customers.status_rejected`).
+- لا مسار حذف HTTP إطلاقًا؛ SoftDeletes شبكة أمان فقط.
+
+### customer_contacts
+- `id` ULID, `customer_id` (FK customers, cascade), `type` (legal/commercial/other — مفهرس), `name` (150), `title` (150, nullable), `email`/`phone` (nullable), `notes`, `timestamps` + `softDeletes`.
+- جهات الاتصال القانونية والتجارية المتعددة (خطة التنفيذ §4.2)؛ الحذف Soft Delete مع سبب إلزامي ويُسجل في Audit.
+
+### products
+- `id` ULID, `code` (50, **فريد**)، `name` (150), `description` (نص, nullable), `current_version` (50, nullable), `status` (draft/active/retired — مفهرس، الافتراضي draft), `timestamps` + `softDeletes`.
+- آلة الحالة (SCC-ADR-016): `draft → active/retired`، `active → retired`، و`retired` نهائي عبر `SetProductStatusAction`.
+- تعديل `code` مسموح على المسودة فقط؛ المنتج النشط/المتقاعد كوده ثابت (يُفرض في `UpdateProductAction`).
+
+### product_components
+- `id` ULID, `product_id` (FK products, cascade), `name` (150), `type` (backend_api/web/android/ios/desktop/flutter — مفهرس), `is_required` (bool, الافتراضي true), `current_version` (nullable), `status` (draft/active/retired — مفهرس), `timestamps` + `softDeletes`.
+- نفس آلة حالة المنتج عبر `SetProductComponentStatusAction`؛ الابتدائي دائمًا draft.
+
+### product_features
+- `id` ULID, `product_id` (FK products, cascade), `key` (100) — **فريد داخل المنتج** عبر فهرس مركّب `(product_id, key)`, `name` (150), `description` (nullable), `default_enabled` (bool, الافتراضي false), `timestamps` + `softDeletes`.
+- مفتاح الميزة ثابت بعد الإنشاء (خطة التنفيذ §4.3) — التعديل بعد الإنشاء مرفوض خادميًا، والصيغة `[a-z0-9][a-z0-9_.-]*`.
+- بلا حالة؛ الربط الفعلي بالتثبيتات والتراخيص في M4 (`installation_features` وfeatures snapshot داخل الترخيص الموقّع).
+
+### جداول مؤجلة من نطاق M2 (SCC-ADR-016)
+- `customer_users` — لا استخدام وظيفي لها في v1 (لا بوابة عميل، خطة التنفيذ §1.3)؛ تُنشأ عند الحاجة وفق §14.
+- `releases` — نطاق M9 (Releases / Updates / Approval)؛ لن تُنشأ قبل مرحلتها.
 
 ## 1. مخزون الكيانات حسب المجال (خطة التنفيذ §5)
 

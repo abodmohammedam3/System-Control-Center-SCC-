@@ -158,3 +158,24 @@
 - **Alternatives considered:** UTC فقط في العرض — مخالف لروح المتطلب؛ تحديد تلقائي من المتصفح — يحتاج JS ولا يثبت خادميًا.
 - **Consequences:** عرض متسق للوحة الإدارة العربية؛ تغيير الافتراضي إعداد واحد بلا تعديل كود.
 - **Related requirements:** خطة التنفيذ §0.1-13؛ مواصفات البناء §1-9، §11.
+
+---
+
+# قرارات المرحلة M2 (2026-12-03)
+
+## SCC-ADR-016 — نطاق جداول M2 والكيانات المؤجلة وآلات حالتها
+
+- **Status:** Accepted (بتوجيه المستخدم «نعم ابدا العمل m2» + «نعم لك كل الصلاحيات» في 2026-12-03)
+- **Date:** 2026-12-03
+- **Context:** نطاق M2 وفق خطة التنفيذ §8: CRUD وبحث وفلترة وPagination وصفحات تفاصيل للعملاء والمنتجات والمكونات والميزات. خطة التنفيذ §5.2 تسرد نطاق المجال: `customers, customer_contacts, customer_users, products, product_components, product_features, releases`، بينما §14 تمنع إنشاء الجداول إلا عند المرحلة التي تحتاجها، و§1.3 قرر عدم وجود بوابة عميل في v1، وADR-003 حصر Releases في M9.
+- **Decision:**
+  1. تُنشأ في M2 خمسة جداول فقط: `customers`, `customer_contacts`, `products`, `product_components`, `product_features` — كلها مفاتيح ULID عبر `HasUlids` وفق ADR-014، مع `timestamps + softDeletes` وفق مواصفات البناء §5.
+  2. تؤجل `customer_users` (لا استخدام وظيفي في v1 دون بوابة عميل) و`releases` (نطاق M9) إلى مراحلها وفق §14.
+  3. آلات الحالة فقط عبر Actions (§7): العميل `active→disabled/archived، disabled→active/archived، archived نهائي`؛ المنتج والمكون `draft→active/retired، active→retired، retired نهائي`؛ الابتدائي للعميل active وللمنتج/المكون draft. أي انتقال غير مسجل يُرفض خادميًا ويُسجل في Audit (`*.status_rejected`) مع سبب إلزامي للانتقالات الناجحة.
+  4. لا مسارات حذف HTTP للعملاء والمنتجات والمكونات والميزات (السجلات التاريخية لا تُحذف)؛ جهات اتصال العميل وحدها تُحذف Soft Delete بسبب إلزامي لأنها بيانات تشغيلية غير تاريخية.
+  5. `code` المنتج فريد وقابل للتعديل على المسودة فقط؛ ومفتاح الميزة ثابت بعد الإنشاء وفريد داخل المنتج بفهرس مركّب `(product_id, key)`.
+  6. الصلاحيات الجديدة بصيغة module.action: `customers.view/create/update/archive`, `products.view/create/update/archive`, `components.view/create/update/archive`, `features.view/create/update` — مدير العمليات يحصل عليها كلها، الدعم والمدقق قراءة، المسؤول المالي `customers.view` تمهيدًا لشاشات M5.
+  7. المكونات والميزات تُوضع داخل وحدة Products (لا وحدتين مستقلتين) لأنها أبناء 1—N للمنتج بلا دورة حياة مستقلة خارج نطاقه — تعديل مسموح به وفق §12 مع توثيقه هنا.
+- **Alternatives considered:** إنشاء `customer_users` و`releases` مبكرًا لمطابقة §5.2 حرفيًا — رفض لأنه يخالف §14 (أنشئ الجدول عند مرحلته)؛ الحذف الفعلي للسجلات الخاطئة — رفض لاتساق ADR-013؛ وحدة Components/Features مستقلة — رفض لتضخم البنية دون فائدة.
+- **Consequences:** M3 (التثبيتات) سيشترط عميلًا ومنتجًا بحالة active (قاعدة §4.4 تُنفذ حينها)؛ M4 سيربط الميزات بـ`installation_features` مع دعم default/override؛ رفع الـULID يبدأ فعليًا في Audit `entity_id` النصي (جاهز منذ M1).
+- **Related requirements:** خطة التنفيذ §1.3، §4.2، §4.3، §5.2، §7، §8-M2، §14؛ مواصفات البناء §5، FR-CUST، FR-PROD، FR-COMP، FR-FEAT-001.

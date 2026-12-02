@@ -26,6 +26,23 @@ class RolesAndPermissionsSeeder extends Seeder
         ['name' => 'audit.export', 'title' => 'تصدير سجل التدقيق', 'module' => 'audit'],
         ['name' => 'settings.view', 'title' => 'عرض إعدادات النظام', 'module' => 'settings'],
         ['name' => 'settings.manage', 'title' => 'تعديل إعدادات النظام', 'module' => 'settings'],
+        // صلاحيات M2 — العملاء
+        ['name' => 'customers.view', 'title' => 'عرض العملاء', 'module' => 'customers'],
+        ['name' => 'customers.create', 'title' => 'إنشاء عميل', 'module' => 'customers'],
+        ['name' => 'customers.update', 'title' => 'تعديل عميل وجهات اتصاله', 'module' => 'customers'],
+        ['name' => 'customers.archive', 'title' => 'تغيير حالة العميل (تعطيل/أرشفة)', 'module' => 'customers'],
+        // صلاحيات M2 — المنتجات والمكونات والميزات
+        ['name' => 'products.view', 'title' => 'عرض المنتجات', 'module' => 'products'],
+        ['name' => 'products.create', 'title' => 'إنشاء منتج', 'module' => 'products'],
+        ['name' => 'products.update', 'title' => 'تعديل منتج', 'module' => 'products'],
+        ['name' => 'products.archive', 'title' => 'تغيير حالة المنتج (تفعيل/إعداد تقاعد)', 'module' => 'products'],
+        ['name' => 'components.view', 'title' => 'عرض مكونات المنتجات', 'module' => 'products'],
+        ['name' => 'components.create', 'title' => 'إضافة مكون لمنتج', 'module' => 'products'],
+        ['name' => 'components.update', 'title' => 'تعديل مكون منتج', 'module' => 'products'],
+        ['name' => 'components.archive', 'title' => 'تغيير حالة مكون المنتج', 'module' => 'products'],
+        ['name' => 'features.view', 'title' => 'عرض ميزات المنتجات', 'module' => 'products'],
+        ['name' => 'features.create', 'title' => 'إضافة ميزة لمنتج', 'module' => 'products'],
+        ['name' => 'features.update', 'title' => 'تعديل ميزة منتج', 'module' => 'products'],
     ];
 
     /**
@@ -40,22 +57,31 @@ class RolesAndPermissionsSeeder extends Seeder
         'operations_manager' => [
             'title' => 'مدير العمليات',
             'description' => 'العملاء والمنتجات والتثبيتات والتراخيص والمراقبة والأجهزة والإصدارات — دون إدارة المستخدمين والإعدادات الحرجة.',
-            'permissions' => ['users.view', 'roles.view', 'audit.view'],
+            'permissions' => ['users.view', 'roles.view', 'audit.view',
+                'customers.view', 'customers.create', 'customers.update', 'customers.archive',
+                'products.view', 'products.create', 'products.update', 'products.archive',
+                'components.view', 'components.create', 'components.update', 'components.archive',
+                'features.view', 'features.create', 'features.update',
+            ],
         ],
         'support_agent' => [
             'title' => 'موظف الدعم',
             'description' => 'عرض الأنظمة والحالات، وطلب جلسات الدعم، وتنفيذ ما تسمح به Scopes الجلسة فقط.',
-            'permissions' => ['users.view', 'roles.view', 'audit.view'],
+            'permissions' => ['users.view', 'roles.view', 'audit.view',
+                'customers.view', 'products.view', 'components.view', 'features.view',
+            ],
         ],
         'finance_officer' => [
             'title' => 'مسؤول مالي',
             'description' => 'الاشتراكات والفواتير والمدفوعات والتقارير المالية.',
-            'permissions' => ['audit.view'],
+            'permissions' => ['audit.view', 'customers.view'],
         ],
         'auditor' => [
             'title' => 'مدقق',
             'description' => 'قراءة فقط لكل شيء بما فيه سجل التدقيق، دون أي تعديل.',
-            'permissions' => ['users.view', 'roles.view', 'audit.view', 'audit.export'],
+            'permissions' => ['users.view', 'roles.view', 'audit.view', 'audit.export',
+                'customers.view', 'products.view', 'components.view', 'features.view',
+            ],
         ],
     ];
 

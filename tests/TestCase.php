@@ -70,4 +70,24 @@ abstract class TestCase extends BaseTestCase
             'email' => $email,
         ]), 'platform_admin');
     }
+
+    /**
+     * مستخدم نشط بلا أي أدوار أو صلاحيات (للتحقق من Deny by default).
+     */
+    protected function plainUser(string $email = 'plain@test.local'): User
+    {
+        return User::factory()->withPassword('secret-password-1')->create([
+            'email' => $email,
+        ]);
+    }
+
+    /**
+     * مستخدم بدور محدد من الأدوار المبذورة.
+     */
+    protected function userWithRole(string $roleName, string $email = 'role@test.local'): User
+    {
+        return $this->giveRole(User::factory()->withPassword('secret-password-1')->create([
+            'email' => $email,
+        ]), $roleName);
+    }
 }

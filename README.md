@@ -10,7 +10,7 @@ SCC مستقل عن أنظمة العملاء — الاتصال دائمًا Ou
 |---|---|---|
 | M0 | فحص البيئة والتأسيس (هيكل المشروع، docs، CI) | تمت — بانتظار موافقة الرفع |
 | M1 | IAM وRBAC وAudit وSettings | تمت — بانتظار موافقة الرفع |
-| M2 | Customers / Products / Components / Features | لم تبدأ |
+| M2 | Customers / Products / Components / Features | تمت — بانتظار موافقة الرفع |
 | M3 | Installations / Deployments / Credentials | لم تبدأ |
 | M4 | Licensing / Subscriptions / Features | لم تبدأ |
 | M5 | Billing / Invoices / Payments | لم تبدأ |
@@ -30,7 +30,7 @@ SCC مستقل عن أنظمة العملاء — الاتصال دائمًا Ou
 | قاعدة البيانات | SQLite للتطوير والاختبارات محليًا — MySQL 8 (utf8mb4) هدف الإنتاج |
 | الاختبارات | PHPUnit 12 |
 | جودة الكود | Pint (PSR-12) |
-| الواجهة | Blade + Bootstrap 5 RTL (قرار Proposed — انظر DECISIONS) |
+| الواجهة | Blade + Bootstrap 5 RTL عبر CDN (SCC-ADR-007 Accepted) |
 
 ## الإعداد المحلي
 

@@ -1,0 +1,90 @@
+<?php
+
+// Products, components and features module translations — English
+return [
+    'nav' => [
+        'products' => 'Products',
+    ],
+
+    'title' => 'Products',
+    'add' => 'Add product',
+    'search' => 'Search by name or code...',
+    'all' => 'All statuses',
+
+    'code' => 'Code',
+    'name' => 'Name',
+    'description' => 'Description',
+    'current_version' => 'Current version',
+    'status' => 'Status',
+    'components_count' => 'Components',
+    'created_at' => 'Created at',
+
+    'draft' => 'Draft',
+    'active' => 'Active',
+    'retired' => 'Retired',
+
+    'details' => 'Product details',
+    'create_title' => 'Add new product',
+    'edit_title' => 'Edit product',
+    'save' => 'Save',
+    'cancel' => 'Cancel',
+    'edit' => 'Edit',
+    'view' => 'View',
+    'no_records' => 'No products yet.',
+    'optional' => 'Optional',
+    'code_hint' => 'Latin letters, digits and dashes only. Immutable after activation.',
+
+    'created' => 'Product created successfully.',
+    'updated' => 'Product updated.',
+    'status_changed' => 'Product status changed.',
+    'activate' => 'Activate',
+    'retire' => 'Retire',
+    'status_action' => 'Change product status',
+    'reason' => 'Reason (required, recorded in audit log)',
+    'retire_warning' => 'Retirement is final: no new installations or components can be created for this product.',
+
+    'invalid_status' => 'Unknown status.',
+    'invalid_transition' => 'Status transition from ":from" to ":to" is not allowed.',
+    'code_format' => 'Invalid code format — Latin letters, digits, _ and - only.',
+    'code_immutable' => 'The code of an active or retired product cannot be changed.',
+
+    // Components
+    'components' => 'Components',
+    'component_add' => 'Add component',
+    'component_edit' => 'Edit component',
+    'component_added' => 'Component added.',
+    'component_updated' => 'Component updated.',
+    'component_status_changed' => 'Component status changed.',
+    'component_none' => 'No components for this product yet.',
+    'component_name' => 'Component name',
+    'component_type' => 'Type',
+    'component_is_required' => 'Required component',
+    'component_is_optional' => 'Optional component',
+    'component_required' => 'Required',
+    'component_optional' => 'Optional',
+    'component_version' => 'Component version',
+
+    'type_backend_api' => 'Backend/API',
+    'type_web' => 'Web',
+    'type_android' => 'Android',
+    'type_ios' => 'iOS',
+    'type_desktop' => 'Desktop',
+    'type_flutter' => 'Flutter',
+
+    // Features
+    'features' => 'Features',
+    'feature_add' => 'Add feature',
+    'feature_edit' => 'Edit feature',
+    'feature_added' => 'Feature added.',
+    'feature_updated' => 'Feature updated.',
+    'feature_none' => 'No features for this product yet.',
+    'feature_key' => 'Fixed key',
+    'feature_name' => 'Feature name',
+    'feature_default' => 'Enabled by default',
+    'feature_default_on' => 'Enabled by default',
+    'feature_default_off' => 'Disabled by default',
+    'feature_key_hint' => 'Lowercase Latin letters, digits and _ . - only — bound to licenses later in M4.',
+    'feature_key_immutable' => 'The feature key is fixed and cannot be changed after creation.',
+    'feature_key_exists' => 'This key is already used in this product.',
+    'feature_key_format' => 'Invalid key format — lowercase Latin letters, digits, _ . - only.',
+];
