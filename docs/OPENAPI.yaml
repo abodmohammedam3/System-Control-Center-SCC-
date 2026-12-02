@@ -1,0 +1,77 @@
+openapi: 3.1.0
+info:
+  title: SCC Connector API
+  version: 1.0.0-m0-skeleton
+  description: >
+    هيكل أولي لمواصفة Connector API على المسار /api/connector/v1.
+    يوسع هذا الملف بالكامل في المرحلة M6 بعد اعتماد CONNECTOR_PROTOCOL.md
+    واجتياز المراجعة الأمنية. جميع الاستجابات تستخدم الغلاف الموحد Envelope.
+servers:
+  - url: /api/connector/v1
+    description: قناة Connector
+components:
+  schemas:
+    Envelope:
+      type: object
+      required: [ok, server_time]
+      properties:
+        ok:
+          type: boolean
+        data: {}
+        error:
+          type: [object, "null"]
+          properties:
+            code:
+              type: string
+              description: "مثل: INVALID_SIGNATURE, REPLAY_DETECTED, CLOCK_SKEW, INSTALLATION_SUSPENDED, LICENSE_EXPIRED, DEVICE_BLOCKED, RATE_LIMITED"
+            message:
+              type: string
+        server_time:
+          type: string
+          format: date-time
+          description: ISO-8601 UTC
+    HandshakeRequest:
+      type: object
+      properties:
+        connector_version:
+          type: string
+        components:
+          type: array
+          items:
+            type: string
+        environment:
+          type: string
+  securitySchemes:
+    ConnectorSignature:
+      type: apiKey
+      in: header
+      name: X-SCC-Key-Id
+      description: >
+        يتطلب كذلك الترويسات X-SCC-Timestamp وX-SCC-Nonce وX-SCC-Signature.
+        التوقيع: HMAC-SHA256(method + path + timestamp + nonce + sha256(body)).
+        فرق الساعة المسموح ±5 دقائق، والnonce يرفض التكرار لمدة 10 دقائق.
+paths:
+  /handshake:
+    post:
+      summary: أول ربط للـ Connector مع SCC
+      security:
+        - ConnectorSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandshakeRequest'
+      responses:
+        '200':
+          description: غلاف الاستجابة الموحد مع إعدادات الفواصل والمفتاح العام للتحقق من التراخيص
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '401':
+          description: توقيع غير صالح أو nonce مكرر أو فرق ساعة زائد
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
