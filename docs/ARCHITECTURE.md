@@ -54,19 +54,42 @@ SCC Central Platform
 | DB إنتاج مستهدف | MySQL 8 utf8mb4 | يُثبت التوافق قبل M12 |
 | Node | 24.22.3 | بناء الأصول عند بدء واجهة M1 |
 
-## 6. بنية المجلدات (M0)
+## 6. بنية المجلدات (M1)
 
 ```text
 scc/
-├── app/Modules/ (18 وحدة — كل وحدة تستقبل Models/Actions/Policies/Http عند مرحلتها)
+├── app/Modules/
+│   ├── IAM/        (M1 — مكتملة: Models, Actions, Services, Http, DTOs)
+│   ├── Audit/      (M1 — مكتملة: Models, Services, Traits, Http)
+│   ├── Settings/   (M1 — مكتملة: Models, Services, Http)
+│   └── (15 وحدة أخرى تستقبل Models/Actions/Http عند مراحلها)
 ├── app/Connector/
+├── app/Support/    (مساعدات عرض مشتركة مثل Display::datetime)
 ├── database/ (migrations, factories, seeders)
+├── lang/ (ar, en)
 ├── tests/ (Unit, Feature, Security, Integration, Isolation, E2E)
 ├── docs/ (SRS, ARCHITECTURE, ERD, DECISIONS, THREAT_MODEL, CONNECTOR_PROTOCOL, OPENAPI.yaml, RUNBOOK)
 └── .github/workflows/ci.yml
 ```
 
-## 7. قواعد عامة ملزمة
+## 7. تدفق المصادقة الإداري (M1)
+
+```text
+POST /login (throttle:login, 10/دقيقة لكل بريد+IP)
+  └─ AuthenticateUser (Action): تحقق كلمة المرور → قفل مؤقت بعد 5 فشل لمدة 15 دقيقة → Audit
+      ├─ مستخدم بلا 2FA وغير محتاج → dashboard
+      ├─ مستخدم بلا 2FA ومن دور حساس (platform_admin) → /2fa/setup إجباري
+      └─ مستخدم مفعّل 2FA → /2fa/challenge (TOTP ±1 نافذة + منع إعادة الاستخدام + رموز استرداد أحادية)
+وسائط كل طلب محمي: auth → user.active → iam.session → permission:module.action
+```
+
+## 8. إدارة الصلاحيات (M1)
+
+- Deny by default عبر `PermissionRegistrar` (Gate::before): platform_admin يتجاوز كل الفحوص؛ أي ability مطابق لصلاحية مسجلة يُقيَّم على true/false حسب امتلاك المستخدم لها؛ ما عدا ذلك يسقط إلى Gates/Policies المستقبلية.
+- أسماء الصلاحيات من جدول `permissions` مع Cache 60 ثانية.
+- محاولات الرفض تُسجَّل Audit (auth.access.denied).
+
+## 9. قواعد عامة ملزمة
 
 - الأوقات تُخزن UTC وتُعرض وفق المنطقة الزمنية المعتمدة (قاعدة 0.1-13) — `config/app.timezone = UTC` مثبتة باختبار.
 - كل عملية حساسة تُسجل في Audit Log داخل نفس معاملة قاعدة البيانات (قاعدة 0.1-11).

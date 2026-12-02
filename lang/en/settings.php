@@ -1,0 +1,25 @@
+<?php
+
+// Settings module translations — English
+return [
+    'title' => 'System settings',
+    'save' => 'Save settings',
+    'updated' => 'Settings saved.',
+    'unknown_key' => 'Unknown key: :key',
+    'must_be_integer' => 'Value must be an integer: :key',
+    'must_be_array' => 'Value must be a list: :key',
+    'must_be_numeric_array' => 'List must contain numbers only: :key',
+    'out_of_range' => 'Value out of allowed range (:min – :max): :key',
+    'keys' => [
+        'heartbeat_interval_sec' => 'Heartbeat interval (seconds)',
+        'offline_after_missed' => 'Missed intervals before Offline',
+        'default_grace_period_days' => 'Default grace period (days)',
+        'support_session_default_min' => 'Default support session length (minutes)',
+        'support_session_max_min' => 'Maximum support session length (minutes)',
+        'support_approval_ttl_hours' => 'Support approval link validity (hours)',
+        'expiry_alert_days' => 'License expiry alert days',
+        'api_rate_limit_per_min' => 'API rate limit per minute',
+        'clock_skew_sec' => 'Allowed clock skew (seconds)',
+    ],
+    'note' => 'Times are stored in UTC. Defaults per build spec section 11.',
+];

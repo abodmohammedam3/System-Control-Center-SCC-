@@ -1,0 +1,25 @@
+<?php
+
+// ترجمات وحدة الإعدادات — العربية
+return [
+    'title' => 'إعدادات النظام',
+    'save' => 'حفظ الإعدادات',
+    'updated' => 'تم حفظ الإعدادات.',
+    'unknown_key' => 'مفتاح غير معروف: :key',
+    'must_be_integer' => 'القيمة يجب أن تكون رقماً صحيحاً: :key',
+    'must_be_array' => 'القيمة يجب أن تكون قائمة: :key',
+    'must_be_numeric_array' => 'القائمة يجب أن تحتوي أرقاماً فقط: :key',
+    'out_of_range' => 'القيمة خارج النطاق المسموح (:min – :max): :key',
+    'keys' => [
+        'heartbeat_interval_sec' => 'فاصل نبضة القلب (ثانية)',
+        'offline_after_missed' => 'عدد الفواصل قبل اعتبار النظام Offline',
+        'default_grace_period_days' => 'فترة السماح الافتراضية (أيام)',
+        'support_session_default_min' => 'مدة جلسة الدعم الافتراضية (دقيقة)',
+        'support_session_max_min' => 'الحد الأقصى لجلسة الدعم (دقيقة)',
+        'support_approval_ttl_hours' => 'صلاحية رابط موافقة الدعم (ساعة)',
+        'expiry_alert_days' => 'أيام التنبيه قبل انتهاء التراخيص',
+        'api_rate_limit_per_min' => 'حد معدل الطلبات لكل دقيقة',
+        'clock_skew_sec' => 'فارق الساعة المسموح (ثانية)',
+    ],
+    'note' => 'الأوقات تُخزَّن UTC. القيم الافتراضية وفق القسم 11 من مواصفات البناء.',
+];

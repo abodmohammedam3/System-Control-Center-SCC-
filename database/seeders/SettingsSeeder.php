@@ -1,0 +1,37 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Modules\Settings\Models\Setting;
+use App\Modules\Settings\Services\SettingsRepository;
+use Illuminate\Database\Seeder;
+
+/**
+ * القيم الافتراضية وفق القسم 11 من مواصفات البناء.
+ */
+class SettingsSeeder extends Seeder
+{
+    private array $defaults = [
+        'heartbeat_interval_sec' => 300,
+        'offline_after_missed' => 3,
+        'default_grace_period_days' => 7,
+        'support_session_default_min' => 60,
+        'support_session_max_min' => 480,
+        'support_approval_ttl_hours' => 24,
+        'expiry_alert_days' => [30, 14, 7, 1],
+        'api_rate_limit_per_min' => 60,
+        'clock_skew_sec' => 300,
+    ];
+
+    public function run(): void
+    {
+        foreach ($this->defaults as $key => $value) {
+            Setting::query()->updateOrCreate(['key' => $key], [
+                'value' => $value,
+                'scope' => 'global',
+            ]);
+        }
+
+        SettingsRepository::flush();
+    }
+}

@@ -2,7 +2,26 @@
 
 > المرجع: خطة التنفيذ §10. يُحدَّث هذا الملف عند كل مرحلة ذات سطح أمني جديد (M1, M3, M4, M6, M7, M8, M12).
 
-## 1. التهديدات والضوابط
+## 0. سطح أمني M1 (المطبق فعليًا ومختبرًا)
+
+| التهديد (M1) | الضوابط المطبقة | الاختبار المثبت |
+|---|---|---|
+| تخمين كلمات المرور (Credential Stuffing) | Rate limit 10/دقيقة لكل بريد+IP + قفل مؤقت 5 فشل/15 دقيقة | `UnauthorizedAccessTest` (429)، `LoginFlowTest` (قفل) |
+| تسجيل دخول بحساب معطّل | فحص status خادميًا في الوسيط والأكشن | `LoginFlowTest` |
+| اختطاف جلسة مستخدم معطّل | بطلان الجلسات فورًا + وسيط user.active | `LoginFlowTest::disabled_user_session` |
+| تصعيد صلاحيات ذاتي | منع تعديل أدوار/صلاحيات/حالة الذات | `AccessControlTest::admin_cannot_escalate` |
+| IDOR على إدارة المستخدمين | وسيط permission لكل مسار + Deny by default | `AccessControlTest::idor` |
+| وصول Support/Auditor خارج النطاق | مصفوفة أدوار صارمة | `AccessControlTest` (منع Support من إدارة المستخدمين، Auditor قراءة فقط) |
+| سرقة سر TOTP | تشفير at rest + لا يظهر في أي استجابة/سجل + hidden في النموذج | `LoginFlowTest::no_plain_password` |
+| إعادة استخدام رمز TOTP | last_totp_step يرفض الخطوات ≤ آخر مستخدمة | `TotpTest::verify_rejects_replayed`، `TwoFactorFlowTest` |
+| تزوير TOTP | HMAC-SHA1 + hash_equals + نافذة ±1 فقط | متجهات RFC 6238 في `TotpTest` |
+| إساءة رموز الاسترداد | HASHED فقط، أحادية الاستخدام، إعادة توليد بكلمة المرور | `TwoFactorFlowTest::recovery_code_once` |
+| العبث بـ Audit | Append-only: استثناء عند update/delete، بلا مسارات تعديل | `AuditImmutabilityTest` |
+| تسريب أسرار في Audit | تنقيح آلي متكرر للأفراد الحساسة | `AuditRedactionTest`، فحوص عدم احتواء |
+| تلاعب بإعدادات النظام | قائمة مفاتيح مغلقة + حدود عددية + صلاحية خادمية | `SettingsTest` |
+| Cross-site scripting | Blade escaping افتراضي + Bootstrap RTL موثق (SRI في M12) | — |
+
+## 1. التهديدات والضوابط (خارطة المجموع — تُفعَّل في مراحلها)
 
 | التهديد | الضوابط |
 |---|---|

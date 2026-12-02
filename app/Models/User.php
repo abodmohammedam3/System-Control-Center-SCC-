@@ -2,31 +2,142 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Modules\Audit\Traits\Auditable;
+use App\Modules\IAM\Models\Permission;
+use App\Modules\IAM\Models\Role;
 use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use Auditable, HasFactory, Notifiable;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+        'status',
+        'timezone',
+        'two_factor_secret',
+        'two_factor_enabled_at',
+        'two_factor_recovery_codes',
+    ];
+
+    protected $hidden = [
+        'password',
+        'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
+        'last_totp_step',
+    ];
+
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'last_login_at' => 'datetime',
+            'locked_until' => 'datetime',
+            'two_factor_enabled_at' => 'datetime',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
         ];
+    }
+
+    /**
+     * حقول تُستثنى دائماً من سجل التدقيق.
+     * - الأسرار: لا تُسجَّل أبداً.
+     * - عدّادات الدخول: أحداثها تُسجَّل صراحةً بأفعال auth.login.* حتى لا تُكرَّر كسجلات updated.
+     */
+    public function auditExcludedFields(): array
+    {
+        return [
+            'password',
+            'remember_token',
+            'two_factor_secret',
+            'two_factor_recovery_codes',
+            'last_totp_step',
+            'failed_login_count',
+            'locked_until',
+            'last_login_at',
+        ];
+    }
+
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class);
+    }
+
+    public function permissions(): BelongsToMany
+    {
+        return $this->belongsToMany(Permission::class, 'permission_user');
+    }
+
+    public function roleNames(): Collection
+    {
+        return $this->roles->pluck('name');
+    }
+
+    public function hasRole(string $name): bool
+    {
+        return $this->roleNames()->contains($name);
+    }
+
+    /**
+     * أسماء الصلاحيات الفعالة: عبر الأدوار + الصلاحيات المباشرة.
+     * محمّلة مرة واحدة لكل نسخة نموذج (Memoized).
+     */
+    public function permissionNames(): Collection
+    {
+        static $cache = [];
+
+        $key = spl_object_id($this);
+
+        if (! isset($cache[$key])) {
+            $this->loadMissing('roles.permissions', 'permissions');
+            $cache[$key] = $this->roles
+                ->flatMap(fn (Role $role) => $role->permissions)
+                ->pluck('name')
+                ->merge($this->permissions->pluck('name'))
+                ->unique()
+                ->values();
+        }
+
+        return $cache[$key];
+    }
+
+    public function hasPermission(string $name): bool
+    {
+        return $this->permissionNames()->contains($name);
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === 'active';
+    }
+
+    public function isLocked(): bool
+    {
+        return $this->locked_until !== null && $this->locked_until->isFuture();
+    }
+
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->two_factor_enabled_at !== null && $this->two_factor_secret !== null;
+    }
+
+    /**
+     * هل دور المستخدم من الأدوار الحساسة المفروض عليها 2FA؟
+     */
+    public function requiresTwoFactor(): bool
+    {
+        $forced = (array) config('scc.iam.force_2fa_roles', []);
+
+        return $this->roleNames()->intersect($forced)->isNotEmpty();
     }
 }

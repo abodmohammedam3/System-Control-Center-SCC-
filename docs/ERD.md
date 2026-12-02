@@ -1,6 +1,29 @@
 # SCC — نموذج البيانات (ERD)
 
-> **الحالة في M0:** مخزون مفاهيمي فقط. لا تُنشأ جداول وظيفية في M0 (ممنوع صراحة — خطة التنفيذ §14). يعتمد ERD التفصيلي لكل مرحلة قبل كتابة Migrations الخاصة بها، ويُحدَّث هذا الملف مع كل دفعة migrations.
+> **الحالة في M1:** جداول الهوية والتدقيق والإعدادات منشأة فعليًا وتحت اختبارات. الجداول الوظيفية الأخرى لا تُنشأ إلا في مراحلها (ممنوع صراحة — خطة التنفيذ §14)، ويُحدَّث هذا الملف مع كل دفعة migrations.
+
+## 0. الجداول المنشأة فعليًا (M1)
+
+### users (معدّل)
+- أعمدة M1 المضافة: `status` (active/disabled، مفهرس)، `last_login_at`، `failed_login_count`، `locked_until`، `two_factor_secret` (encrypted at rest)، `two_factor_enabled_at`، `two_factor_recovery_codes` (encrypted:array — hashes فقط)، `last_totp_step` (حماية إعادة استخدام TOTP)، `timezone`.
+- المفتاح الأساسي bigint تدريجي — كيان داخلي (SCC-ADR-014).
+- معرّف خارجي: البريد الإلكتروني فريد.
+
+### roles / permissions / جداول الربط
+- `roles(id, name unique, title, description)` — الأدوار الخمسة تُبذر بالـ Seeder.
+- `permissions(id, name unique بصيغة module.action, title, module مفهرس)`.
+- `permission_role(permission_id, role_id)` — مفتاح مركّب.
+- `role_user(role_id, user_id)` — مفتاح مركّب.
+- `permission_user(permission_id, user_id)` — صلاحيات مباشرة، مفتاح مركّب.
+
+### audit_logs — Append-only
+- `id`, `occurred_at` (مفهرس), `actor_type` (user/system/connector/support_agent — مفهرس), `actor_id` (nullable، مفهرس), `support_session_id` (nullable، مفهرس — يُستخدم من M8), `action` (مفهرس), `entity_type`/`entity_id` (نصي حتى 100 ليدعم ULID لاحقًا), `old_values`/`new_values`/`context` (JSON), `ip`, `user_agent`.
+- بلا `created_at/updated_at` — الطابع الزمني `occurred_at` يُضبط صراحةً عند الإلحاق.
+- النموذج يرمي استثناء عند أي update/delete؛ ولا توجد مسارات HTTP تعديل. حماية مستوى DB للإنتاج موثقة في RUNBOOK.
+
+### settings
+- `key` (مفتاح أساسي نصي), `value` (JSON), `scope` (global), `updated_by` (FK users, nullable), timestamps.
+- المفاتيح المسموحة وحدودها في `config/scc.php` — القيم الافتراضية تُبذر وفق القسم 11 من مواصفات البناء.
 
 ## 1. مخزون الكيانات حسب المجال (خطة التنفيذ §5)
 

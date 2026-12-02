@@ -1,0 +1,33 @@
+<?php
+
+// إعدادات SCC العامة — القسم 11 من مواصفات البناء يعرّف القيم الافتراضية في جدول settings.
+// هذا الملف يحمل تعريفات التحقق فقط (الأنواع والحدود) وسياسات IAM، لا قيم الإعدادات نفسها.
+
+return [
+    'iam' => [
+        // الأدوار الحساسة المفروض عليها 2FA (خادمياً عبر EnsureTwoFactorSession)
+        'force_2fa_roles' => ['platform_admin'],
+        // سياسة القفل المؤقت بعد محاولات فاشلة
+        'max_failed_logins' => 5,
+        'lockout_minutes' => 15,
+        'recovery_codes_count' => 8,
+    ],
+
+    'settings' => [
+        // تعريفات مفاتيح الإعدادات المسموحة (القسم 11 من مواصفات البناء)
+        'definitions' => [
+            'heartbeat_interval_sec' => ['type' => 'integer', 'min' => 60, 'max' => 3600],
+            'offline_after_missed' => ['type' => 'integer', 'min' => 1, 'max' => 60],
+            'default_grace_period_days' => ['type' => 'integer', 'min' => 0, 'max' => 365],
+            'support_session_default_min' => ['type' => 'integer', 'min' => 15, 'max' => 480],
+            'support_session_max_min' => ['type' => 'integer', 'min' => 15, 'max' => 480],
+            'support_approval_ttl_hours' => ['type' => 'integer', 'min' => 1, 'max' => 168],
+            'expiry_alert_days' => ['type' => 'array'],
+            'api_rate_limit_per_min' => ['type' => 'integer', 'min' => 1, 'max' => 10000],
+            'clock_skew_sec' => ['type' => 'integer', 'min' => 30, 'max' => 3600],
+        ],
+    ],
+
+    // المنطقة الزمنية الافتراضية للعرض (الأوقات تُخزَّن UTC دائماً)
+    'display_timezone' => 'Asia/Riyadh',
+];

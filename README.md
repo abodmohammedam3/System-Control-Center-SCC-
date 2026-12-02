@@ -9,7 +9,7 @@ SCC مستقل عن أنظمة العملاء — الاتصال دائمًا Ou
 | المرحلة | النطاق | الحالة |
 |---|---|---|
 | M0 | فحص البيئة والتأسيس (هيكل المشروع، docs، CI) | تمت — بانتظار موافقة الرفع |
-| M1 | IAM وRBAC وAudit وSettings | لم تبدأ |
+| M1 | IAM وRBAC وAudit وSettings | تمت — بانتظار موافقة الرفع |
 | M2 | Customers / Products / Components / Features | لم تبدأ |
 | M3 | Installations / Deployments / Credentials | لم تبدأ |
 | M4 | Licensing / Subscriptions / Features | لم تبدأ |

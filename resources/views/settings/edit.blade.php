@@ -1,0 +1,47 @@
+@extends('layouts.admin')
+
+@section('title', __('settings.title'))
+
+@section('content')
+    <h1 class="h4 mb-2">{{ __('settings.title') }}</h1>
+    <p class="text-muted">{{ __('settings.note') }}</p>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-4">
+            <form method="POST" action="{{ route('settings.update') }}">
+                @csrf
+                @method('PUT')
+
+                <div class="row g-3">
+                    @can('settings.manage')
+                        @foreach ($definitions as $key => $definition)
+                            <div class="col-md-6">
+                                <label class="form-label">{{ __('settings.keys.'.$key) }} <code class="small">{{ $key }}</code></label>
+                                @if (($definition['type'] ?? 'integer') === 'array')
+                                    <input type="text" name="settings[{{ $key }}]" value="{{ old('settings.'.$key, implode(',', (array) ($values[$key] ?? []))) }}" class="form-control @error('settings.'.$key) is-invalid @enderror">
+                                    <div class="form-text">قيم مفصولة بفواصل، مثل: 30,14,7,1</div>
+                                @else
+                                    <input type="number" name="settings[{{ $key }}]" value="{{ old('settings.'.$key, $values[$key]) }}" min="{{ $definition['min'] }}" max="{{ $definition['max'] }}" class="form-control @error('settings.'.$key) is-invalid @enderror">
+                                    <div class="form-text">النطاق: {{ $definition['min'] }} – {{ $definition['max'] }}</div>
+                                @endif
+                                @error('settings.'.$key)<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                        @endforeach
+                    @else
+                        @foreach ($definitions as $key => $definition)
+                            <div class="col-md-6">
+                                <label class="form-label">{{ __('settings.keys.'.$key) }}</label>
+                                <input type="text" value="@if (is_array($values[$key] ?? null)){{ implode(',', $values[$key]) }}@else{{ $values[$key] ?? '' }}@endif" class="form-control" readonly>
+                            </div>
+                        @endforeach
+                        <div class="col-12"><div class="alert alert-info mb-0">عرض فقط — تعديل الإعدادات يتطلب صلاحية settings.manage.</div></div>
+                    @endcan
+                </div>
+
+                @can('settings.manage')
+                    <button type="submit" class="btn btn-primary mt-4">{{ __('settings.save') }}</button>
+                @endcan
+            </form>
+        </div>
+    </div>
+@endsection
