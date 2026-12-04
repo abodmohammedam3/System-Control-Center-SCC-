@@ -1,8 +1,20 @@
 <?php
 
+use App\Exports\DemoItemsExport;
+use App\Jobs\ArchiveDemoItems;
+use App\Models\DemoItem;
+use App\Models\DemoItemArchive;
+use App\Models\DemoTenant;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 use Scc\Connector\Client\SccConnectorClient;
 use Scc\Connector\License\LicenseVerifier;
+use Scc\Connector\Tenancy\TenantConnectionNotFoundException;
+use Scc\Connector\Tenancy\TenantConnectionResolver;
+use Scc\Connector\Tenancy\TenantContext;
+use Scc\Connector\Tenancy\TenantContextRequiredException;
+use Scc\Connector\Tenancy\TenantExportResult;
+use Scc\Connector\Tenancy\TenantIsolationViolationException;
 
 /**
  * Demo Target App — أوامر إثبات قناة SCC Connector (خطة التنفيذ §8-M6:
@@ -217,6 +229,164 @@ Artisan::command('scc:report-update {release_id} {component_id} {status} {--erro
         .$response['data']['previous_version'].' → '.$response['data']['target_version']
         .' at '.$response['data']['reported_at']);
 })->purpose('تقرير بدء/نجاح/فشل تحديث — البدء بدون موافقة معتمدة يرفض خادمياً');
+
+/*
+|--------------------------------------------------------------------------
+| عزل العملاء — M11 (مواصفات البناء §10، خطة التنفيذ §8-M11)
+|--------------------------------------------------------------------------
+| أوامر إثبات النموذجين: قاعدة مشتركة بـ tenant_id وGlobal Scope إلزامي، وقاعدة
+| لكل مستأجر عبر TenantConnectionResolver مع تشغيل Migrations على كل قاعدة
+| مستقلة، وJobs وExports واعية بالسياق. بند القبول: «اختبارات عزل القراءة
+| والكتابة والتعديل والحذف والعلاقات والمهام الخلفية ناجحة في النموذجين» —
+| المصفوفة الكاملة مختبرة آلياً في tests/Isolation على مستوى SCC، وهذه الأوامر
+| إثبات حي موثق في RUNBOOK §Demo.
+*/
+
+Artisan::command('scc:tenancy:setup', function (): void {
+    $resolver = app(TenantConnectionResolver::class);
+
+    // 1) القاعدة المشتركة (الافتراضي) — تهيئة سجل المستأجرين المرجعي.
+    Artisan::call('migrate', ['--force' => true]);
+    $this->line('Shared connection ['.config('database.default').'] migrated.');
+
+    foreach (['alpha' => 'Alpha Trading LLC', 'beta' => 'Beta Logistics Inc.'] as $key => $name) {
+        DemoTenant::query()->updateOrCreate(['key' => $key], ['name' => $name]);
+    }
+
+    // 2) نموذج database_per_tenant — إنشاء قاعدة مستقلة وتشغيل Migrations عليها
+    //    (مواصفات البناء §10 بند الصريح).
+    foreach ((array) config('scc-connector.tenancy.tenant_connections') as $key => $connection) {
+        Artisan::call('migrate', ['--database' => $connection, '--force' => true]);
+        $this->line("Tenant [$key] migrated on its own connection [$connection].");
+
+        // سجل المستأجرين يبقى مرجعياً — النسخة المحلية داخل قاعدة المستأجر نفسها
+        // تثبت أن كل قاعدة مستقلة كاملة (data + schema).
+        DemoTenant::on($connection)->updateOrCreate(['key' => $key], ['name' => ['alpha' => 'Alpha Trading LLC', 'beta' => 'Beta Logistics Inc.'][$key] ?? $key]);
+    }
+
+    $this->info('Tenancy setup complete — strategy: '.$resolver->defaultStrategy().'.');
+})->purpose('تهيئة جداول العزل: القاعدة المشتركة وقواعد المستأجرين المستقلة مع Migrations');
+
+Artisan::command('scc:tenancy:shared', function (): void {
+    // نموذج القاعدة المشتركة — كل الاستعلامات على النماذج المحمولة بلا سياق ترفض.
+    try {
+        DemoItem::count();
+        $this->error('UNEXPECTED: query without context was allowed!');
+
+        return;
+    } catch (TenantContextRequiredException) {
+        $this->line('1) Query without context rejected (TenantContextRequiredException).');
+    }
+
+    try {
+        DemoItem::query()->create(['name' => 'orphan', 'value' => 0]);
+        $this->error('UNEXPECTED: insert without tenant was allowed!');
+
+        return;
+    } catch (TenantContextRequiredException) {
+        $this->line('2) Insert without tenant rejected (منع الإدخال بدون tenant).');
+    }
+
+    // 3) كتابة تحت سياق كل مستأجر — tenant_id يُملأ آلياً، ومحاولة التصريح
+    //    بمستأجر آخر ترفض (TenantIsolationViolationException).
+    TenantContext::run(['tenant_key' => 'alpha'], function (): void {
+        DemoItem::query()->create(['name' => 'alpha-order-1', 'value' => 100]);
+        DemoItem::query()->create(['name' => 'alpha-order-2', 'value' => 250]);
+    });
+    TenantContext::run(['tenant_key' => 'beta'], function (): void {
+        DemoItem::query()->create(['name' => 'beta-order-1', 'value' => 999]);
+    });
+    $this->line('3) Seeded 2 items for alpha and 1 for beta under explicit contexts.');
+
+    try {
+        TenantContext::run(['tenant_key' => 'beta'], function (): void {
+            // forceFill لمحاكاة التصريح الصريح بـ tenant_id (mass assignment وحده
+            // يسقط الحقل) — الحرس يرفض التصريح بمستأجر آخر قبل أي SQL.
+            (new DemoItem)->forceFill(['name' => 'spoofed', 'tenant_id' => 'alpha', 'value' => 1])->save();
+        });
+        $this->error('UNEXPECTED: cross-tenant insert was allowed!');
+
+        return;
+    } catch (TenantIsolationViolationException) {
+        $this->line('4) Cross-tenant insert rejected (TenantIsolationViolationException).');
+    }
+
+    // 4) القراءة والعلاقات المحصورة — كل مستأجر يرى بنوده حصراً.
+    $alphaCount = TenantContext::run(['tenant_key' => 'alpha'], fn (): int => DemoItem::count());
+    $betaCount = TenantContext::run(['tenant_key' => 'beta'], fn (): int => DemoItem::count());
+    $this->line("5) Scoped reads — alpha sees $alphaCount items, beta sees $betaCount item (target: 2 / 1).");
+
+    $alphaRelation = TenantContext::run(['tenant_key' => 'alpha'], fn () => DemoTenant::query()->where('key', 'alpha')->first()?->items()->count());
+    $this->line("6) Scoped relation — alpha tenant record exposes $alphaRelation items through hasMany (never beta's).");
+
+    // 5) Job واعٍ بالسياق — الإرسال تحت السياق يلتقط اللقطة في الحمولة المُسلسلة
+    //    ذاتها، والاستعادة بعد إلغاء السياق تثبت أنها عبرت حدود النقل.
+    $serialized = TenantContext::run(['tenant_key' => 'alpha'], fn (): string => serialize(new ArchiveDemoItems));
+    TenantContext::forget();
+    $restored = unserialize($serialized);
+    $archived = $restored->handle();
+    $this->line('7) Context-aware job restored tenant ['.$restored->tenantKey()."] from payload and archived $archived items.");
+
+    $wrongTenantArchives = TenantContext::run(['tenant_key' => 'beta'], fn (): int => DemoItemArchive::count());
+    $alphaArchives = TenantContext::run(['tenant_key' => 'alpha'], fn (): int => DemoItemArchive::count());
+    $this->line("8) Archives after job — alpha: $alphaArchives, beta: $wrongTenantArchives (target: 2 / 0).");
+
+    // 6) تصدير واعٍ بالسياق — CSV بمحتوى المستأجر حصراً.
+    $result = TenantContext::run(['tenant_key' => 'alpha'], fn (): TenantExportResult => (new DemoItemsExport)->run());
+    $this->line("9) Export for alpha → {$result->path} ({$result->rowCount} rows, tenant {$result->tenantKey}).");
+
+    $this->info('Shared-database isolation walkthrough complete — see RUNBOOK §Demo.');
+})->purpose('إثبات حي لعزل القاعدة المشتركة: قراءة/كتابة/تعديل/علاقات/Job/Export');
+
+Artisan::command('scc:tenancy:per-tenant', function (): void {
+    $resolver = app(TenantConnectionResolver::class);
+
+    // 1) Resolver — الاتصال يختلف لكل عميل (بند الموصّفات الصريح).
+    $alphaConnection = $resolver->resolveConnectionName('alpha', 'database_per_tenant');
+    $betaConnection = $resolver->resolveConnectionName('beta', 'database_per_tenant');
+    $this->line("1) Resolver — alpha → [$alphaConnection], beta → [$betaConnection] (distinct per customer).");
+
+    try {
+        $resolver->resolveConnectionName('unknown-tenant', 'database_per_tenant');
+        $this->error('UNEXPECTED: unknown tenant silently fell back!');
+
+        return;
+    } catch (TenantConnectionNotFoundException) {
+        $this->line('2) Unknown tenant fails closed (TenantConnectionNotFoundException — no silent fallback).');
+    }
+
+    // 2) النموذج المحمول يذهب آلياً لاتصال المستأجر من السياق — كل كتابة تهبط
+    //    لقاعدة مستأجرها المستقلة.
+    TenantContext::activate('alpha', 'database_per_tenant', $alphaConnection);
+    DemoItem::query()->create(['name' => 'alpha-isolated-1', 'value' => 10]);
+    DemoItem::query()->create(['name' => 'alpha-isolated-2', 'value' => 20]);
+    $alphaModelConnection = (new DemoItem)->getConnectionName();
+    $this->line("3) Under alpha context the model connection resolves to [$alphaModelConnection].");
+    TenantContext::forget();
+
+    TenantContext::activate('beta', 'database_per_tenant', $betaConnection);
+    DemoItem::query()->create(['name' => 'beta-isolated-1', 'value' => 30]);
+    TenantContext::forget();
+
+    // 3) إثبات الفصل الفيزيائي — عدّ مباشر على طبقة قاعدة البيانات لكل مستأجر
+    //    (قواعد مستقلة كلياً — عدّ خارج النماذج لأنه بروفة الفصل الفيزيائي ذاته).
+    $alphaRows = DB::connection($alphaConnection)->table('demo_items')->count();
+    $betaRows = DB::connection($betaConnection)->table('demo_items')->count();
+    $this->line("4) Physical separation — alpha DB: $alphaRows rows, beta DB: $betaRows rows (target: 2 / 1).");
+
+    // 4) العزل تحت السياق — beta لا ترى ولا تصل ولا تعدّل ولا تحذف بيانات alpha.
+    TenantContext::activate('beta', 'database_per_tenant', $betaConnection);
+    $visibleToBeta = DemoItem::count();
+    $alphaIdInBeta = DemoItem::query()->where('name', 'alpha-isolated-1')->count();
+    $deletedThroughBeta = DemoItem::on($betaConnection)->where('name', 'alpha-isolated-2')->delete();
+    TenantContext::forget();
+    $this->line("5) Beta context sees $visibleToBeta item(s) — its own only; alpha-named rows visible: $alphaIdInBeta; deletes reaching alpha DB: $deletedThroughBeta.");
+
+    $alphaAfter = DB::connection($alphaConnection)->table('demo_items')->count();
+    $this->line("6) Alpha DB after beta's delete attempt: $alphaAfter rows (target: 2 — untouched).");
+
+    $this->info('Database-per-tenant isolation walkthrough complete — see RUNBOOK §Demo.');
+})->purpose('إثبات حي لنموذج قاعدة لكل مستأجر: Resolver وفصل فيزيائي كامل');
 
 // مجدول اختياري — إن دعمت الاستضافة Cron/Queue (خطة التنفيذ §4.7: Heartbeat انتهازياً
 // عند طلبات التطبيق، والجدولة اختيارية إن دعمت البيئة).

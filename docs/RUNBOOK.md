@@ -249,3 +249,34 @@ php artisan scc:report-update {RELEASE_ID} {COMPONENT_ID} failed --error="checks
 ### لوحة التحكم
 - الأرقام مجمّعة من البيانات الفعلية مع Cache قصير 60 ثانية (`dashboard_expiry_window_days` يضبط نافذة «قريب الانتهاء» — 30 يوماً افتراضياً).
 - فحص سلامة SCC الذاتي: نقطة `/up` (Laravel 13 health) — استخدمها في مراقبة الـ Uptime الخارجية.
+
+## 12. عزل العملاء في Demo Target App (M11 — SCC-ADR-026)
+
+### التهيئة (مرة واحدة)
+```bash
+# داخل demo/target-app — يتطلب .env مزوّدًا (SCC_BASE_URL/SCC_KEY_ID/SCC_SECRET كما في §10)
+# إنشاء قاعدة مستقلة لكل مستأجر وتشغيل Migrations عليها (مواصفات البناء §10 بند الصريح)
+php artisan scc:tenancy:setup
+```
+- القاعدة المشتركة (الافتراضي sqlite) تُهاجر، وكل مستأجر (alpha/beta) يحصل على قاعدة SQLite مستقلة تحت `database/tenants/` مع Migrations كاملة عليها.
+- الخريطة في `config/scc-connector.php`: `tenancy.tenant_connections = [alpha => tenant_alpha, beta => tenant_beta]` — تسجيل الاتصالات في `App/Providers/AppServiceProvider.php`. أي تطبيق حقيقي يستبدل SQLite باتصالات MySQL/Postgres مسجلة بنفس الأسماء.
+
+### الإثبات الحي — النموذج المشترك (shared_database + tenant_id)
+```bash
+php artisan scc:tenancy:shared
+```
+يعرض بالتسلسل: رفض الاستعلام بلا سياق، رفض الإدخال بدون tenant، رفض التصريح بمستأجر آخر (`TenantIsolationViolationException`)، القراءة المحصورة لكل مستأجر (2/1)، العلاقة المحصورة (hasMany لا يعرض بيانات الآخر)، Job واعٍ بالسياق يستعاد من الحمولة ويؤرشف لمستأجره حصراً، وتصدير CSV محصور بالمستأجر.
+
+### الإثبات الحي — قاعدة لكل مستأجر (database_per_tenant)
+```bash
+php artisan scc:tenancy:per-tenant
+```
+يعرض بالتسلسل: Resolver يحل اتصالاً مختلفاً لكل عميل (`alpha → tenant_alpha`، `beta → tenant_beta`)، رفض مفتاح غير معيّن بلا سقوط صامت (`TenantConnectionNotFoundException`)، كتابة تلقائية على قاعدة كل مستأجر من السياق، فصل فيزيائي موثق بالعدّ المباشر على طبقة القاعدة (alpha: 2 / beta: 1)، وعدم قدرة beta على القراءة/التعديل/الحذف عبر معرفات alpha.
+
+### الاختبارات الآلية (بند قبول M11)
+```bash
+# من جذر SCC — مصفوفة العزل الكاملة في النموذجين
+php artisan test tests/Isolation
+```
+- `SharedDatabaseTenantIsolationTest` — 19 اختباراً: الحرس (بلا سياق/بلا tenant/استراتيجية غير معروفة)، الكتابة (ملء آلي/رفض التصريح)، القراءة، التعديل (جماعي وعبر نسخة)، الحذف، العلاقات، باب الهروب الصريح المسجل، تداخل `run()`، Jobs عبر حدود التسلسل (ثلاثة اختبارات)، Export (اثنان)، Resolver المشترك.
+- `DatabasePerTenantIsolationTest` — 9 اختبارات: Resolver (اختلاف الاتصال/فشل مغلق/استراتيجية/تفعيل كامل)، المصفوفة الكاملة على قواعد فيزيائية مستقلة، الرفض بلا سياق حتى مع اتصال معيّن، فرض الاتصال من السياق، Job يحمل الاتصال ويكتب لقاعدة مستأجره حصراً، Export يقرأ من قاعدة المستأجر فقط.

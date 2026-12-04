@@ -13,4 +13,18 @@ return [
     'timeout' => env('SCC_TIMEOUT', 10),
     // تحقق TLS — لا تعطله في الإنتاج إلا لسبب موثق
     'verify' => env('SCC_VERIFY_TLS', true),
+
+    // عزل العملاء في التطبيق المستهدف — مواصفات البناء §10 (خطة التنفيذ §8-M11):
+    // «لا يُنفَّذ أي استعلام بدون سياق عميل محدد في Demo App؛ Queue Jobs تحمل سياق
+    // العميل صراحة؛ وتوثَّق الاستراتيجية في إعدادات كل تثبيت». SCC ذاته إداري فقط.
+    'tenancy' => [
+        // استراتيجية التثبيت الافتراضية — البيان الوصفي المطابق installations.db_strategy في SCC
+        'strategy' => env('SCC_DB_STRATEGY', 'shared_database'),
+        // اتصال القاعدة المشتركة (نموذج shared_database) — فارغ = اتصال Laravel الافتراضي
+        'shared_connection' => env('SCC_DB_SHARED_CONNECTION', ''),
+        // خريطة الاتصال لكل مستأجر (نموذج database_per_tenant) — مفتاح غير معيّن يرفض بلا سقوط صامت
+        'tenant_connections' => [
+            // 'tenant-key' => 'اسم اتصال Laravel مسجل في التطبيق المضيف',
+        ],
+    ],
 ];

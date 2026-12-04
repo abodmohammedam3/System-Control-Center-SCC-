@@ -11,3 +11,5 @@
 /bootstrap/cache/*.php
 /storage/app/*
 !/storage/app/public/.gitkeep
+/database/*.sqlite
+/database/tenants/
