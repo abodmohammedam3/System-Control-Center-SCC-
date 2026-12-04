@@ -89,6 +89,11 @@ class RolesAndPermissionsSeeder extends Seeder
         ['name' => 'monitoring.view', 'title' => 'عرض حالة الاتصال وسجل Heartbeats والتنبيهات', 'module' => 'monitoring'],
         ['name' => 'commands.view', 'title' => 'عرض أوامر Connector وسجلها', 'module' => 'connector'],
         ['name' => 'commands.create', 'title' => 'طلب أمر Connector من القائمة البيضاء', 'module' => 'connector'],
+        // صلاحيات M7 — الأجهزة (خطة التنفيذ §4.11/§8-M7، مواصفات البناء §9.2: devices.block)
+        ['name' => 'devices.view', 'title' => 'عرض الأجهزة وسجل عملياتها', 'module' => 'devices'],
+        ['name' => 'devices.unregister', 'title' => 'إلغاء تسجيل جهاز من جهة النظام', 'module' => 'devices'],
+        ['name' => 'devices.block', 'title' => 'حظر جهاز بسبب إلزامي', 'module' => 'devices'],
+        ['name' => 'devices.unblock', 'title' => 'فك حظر جهاز (صلاحية خاصة §6.3)', 'module' => 'devices'],
     ];
 
     /**
@@ -118,6 +123,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 'billing.plans.view', 'billing.invoices.view', 'billing.payments.view', 'billing.reports.view',
                 // M6: المراقبة والأوامر — مدير العمليات يشغّل قناة الأوامر (§9.2)
                 'monitoring.view', 'commands.view', 'commands.create',
+                // M7: الأجهزة — مدير العمليات يتولى تسجيل/إلغاء/حظر/فك حظر الأجهزة (§9.2)
+                'devices.view', 'devices.unregister', 'devices.block', 'devices.unblock',
             ],
         ],
         'support_agent' => [
@@ -129,6 +136,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 'licenses.view', 'subscriptions.view',
                 // M6: الدعم يعرض حالات الاتصال (§9.2: عرض الأنظمة والحالات)
                 'monitoring.view', 'commands.view',
+                // M7: الدعم يعرض الأجهزة دون أي إدارة (§9.2)
+                'devices.view',
             ],
         ],
         'finance_officer' => [
@@ -154,6 +163,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 'billing.plans.view', 'billing.invoices.view', 'billing.payments.view', 'billing.reports.view',
                 // M6: قراءة المراقبة والأوامر دون إنشاء
                 'monitoring.view', 'commands.view',
+                // M7: قراءة الأجهزة فقط
+                'devices.view',
             ],
         ],
     ];

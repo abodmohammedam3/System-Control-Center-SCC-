@@ -7,6 +7,7 @@ use App\Modules\Billing\Http\Controllers\PaymentController;
 use App\Modules\Billing\Http\Controllers\ServicePlanController;
 use App\Modules\Customers\Http\Controllers\CustomerContactController;
 use App\Modules\Customers\Http\Controllers\CustomerController;
+use App\Modules\Devices\Http\Controllers\DeviceController;
 use App\Modules\Features\Http\Controllers\InstallationFeatureController;
 use App\Modules\IAM\Http\Controllers\DashboardController;
 use App\Modules\IAM\Http\Controllers\LoginController;
@@ -242,6 +243,28 @@ Route::middleware(['auth', 'user.active', 'iam.session'])->group(function (): vo
     Route::get('/monitoring/{installation}', [MonitoringController::class, 'show'])
         ->middleware('permission:monitoring.view')
         ->name('monitoring.show');
+
+    // الأجهزة (M7) — قائمة بفلاتر، تفصيل بسجل العمليات، إلغاء تسجيل وحظر/فك حظر
+    // بسبب إلزامي (خطة التنفيذ §4.11/§8-M7، مواصفات البناء §9.2) — الانتقالات عبر Actions
+    Route::get('/devices', [DeviceController::class, 'index'])
+        ->middleware('permission:devices.view')
+        ->name('devices.index');
+
+    Route::get('/devices/{device}', [DeviceController::class, 'show'])
+        ->middleware('permission:devices.view')
+        ->name('devices.show');
+
+    Route::post('/devices/{device}/unregister', [DeviceController::class, 'unregister'])
+        ->middleware('permission:devices.unregister')
+        ->name('devices.unregister');
+
+    Route::post('/devices/{device}/block', [DeviceController::class, 'block'])
+        ->middleware('permission:devices.block')
+        ->name('devices.block');
+
+    Route::post('/devices/{device}/unblock', [DeviceController::class, 'unblock'])
+        ->middleware('permission:devices.unblock')
+        ->name('devices.unblock');
 
     // اعتمادات التثبيت (M3) — السر يعرض مرة واحدة عند الإنشاء/التدوير فقط
     Route::get('/installations/{installation}/credentials/create', [InstallationCredentialController::class, 'create'])

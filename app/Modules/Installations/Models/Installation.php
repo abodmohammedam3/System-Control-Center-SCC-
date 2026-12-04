@@ -4,6 +4,7 @@ namespace App\Modules\Installations\Models;
 
 use App\Connector\Models\ConnectorCommand;
 use App\Modules\Customers\Models\Customer;
+use App\Modules\Devices\Models\Device;
 use App\Modules\Licensing\Models\License;
 use App\Modules\Monitoring\Models\ConnectionStatusHistory;
 use App\Modules\Monitoring\Models\Heartbeat;
@@ -138,6 +139,16 @@ class Installation extends Model
     public function productComponents(): HasMany
     {
         return $this->hasMany(ProductComponent::class, 'product_id', 'product_id');
+    }
+
+    /**
+     * أجهزة التثبيت (M7) — فريد device_uid داخل التثبيت (§4.11).
+     *
+     * @return HasMany<Device, $this>
+     */
+    public function devices(): HasMany
+    {
+        return $this->hasMany(Device::class);
     }
 
     protected static function newFactory(): Factory

@@ -1,12 +1,11 @@
 openapi: 3.1.0
 info:
   title: SCC Connector API
-  version: 1.0.0-m6
+  version: 1.0.0-m7
   description: >
-    مواصفة قناة Connector — الإصدار v1 على المسار /api/connector/v1 (مرحلة M6).
+    مواصفة قناة Connector — الإصدار v1 على المسار /api/connector/v1 (مرحلتا M6/M7).
     كل طلب موقّع HMAC-SHA256 بترويسات X-SCC-* (الصيغة موثقة في CONNECTOR_PROTOCOL.md §3
-    وSCC-ADR-021). كل الاستجابات بالغلاف الموحد Envelope. نقاط الأجهزة والتحديثات
-    وجلسات الدعم تُنفَّذ في مراحلها (M7/M8/M9) على نفس المصادقة.
+    وSCC-ADR-021). كل الاستجابات بالغلاف الموحد Envelope. نقاط الأجهزة منفذة في M7 (SCC-ADR-022)؛ التحديثات وجلسات الدعم تُنفَّذ في مراحلها (M9/M8) على نفس المصادقة.
 servers:
   - url: /api/connector/v1
     description: قناة Connector (HTTPS إلزامي في الإنتاج)
@@ -17,6 +16,8 @@ tags:
     description: أول ربط والنبضة الدورية
   - name: license
     description: الترخيص الموقّع
+  - name: devices
+    description: تسجيل وفحص وإلغاء تسجيل الأجهزة (M7)
   - name: commands
     description: Polling الأوامر وتقارير النتائج
 paths:
@@ -158,6 +159,122 @@ paths:
                           idempotent_replay: { type: boolean }
         '404': { $ref: '#/components/responses/EnvelopeError' }
         '409': { $ref: '#/components/responses/EnvelopeError' }
+        '422': { $ref: '#/components/responses/EnvelopeError' }
+  /devices/register:
+    post:
+      tags: [devices]
+      operationId: registerDevice
+      summary: تسجيل جهاز — فرض الحدود خادمياً (FR-LIC-008) والحظر (§6.3) — Idempotent
+      description: >
+        جهاز جديد أو unregistered يعود → فحص max_devices ثم active؛ جهاز active →
+        تحديث بيانات التعريف وlast_seen فقط؛ جهاز blocked → DEVICE_BLOCKED (لا
+        إعادة تسجيل ذاتية — SCC-ADR-022). ترخيص صادر غير فعّال → LICENSE_EXPIRED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceRegisterRequest'
+      responses:
+        '200':
+          description: الجهاز بحالته وقسم الحدود — registration يوضح نوع العملية
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          device: { $ref: '#/components/schemas/DeviceData' }
+                          limits: { $ref: '#/components/schemas/DeviceLimits' }
+                          registration: { type: string, enum: [new, refresh, re_registration] }
+        '403':
+          description: DEVICE_BLOCKED / DEVICE_LIMIT_REACHED / LICENSE_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '401': { $ref: '#/components/responses/EnvelopeError' }
+        '409': { $ref: '#/components/responses/EnvelopeError' }
+        '422': { $ref: '#/components/responses/EnvelopeError' }
+  /devices/check:
+    post:
+      tags: [devices]
+      operationId: checkDevice
+      summary: فحص خادمي لحالة جهاز قبل السماح بالاستخدام — يحدّث last_seen فقط
+      description: >
+        غير مسجل أو unregistered → NOT_FOUND؛ blocked → DEVICE_BLOCKED مع تسجيل
+        المحاولة في Audit؛ active → حالة الجهاز. بلا مفتاح Idempotency (قراءة قرار).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceUidRequest'
+      responses:
+        '200':
+          description: الجهاز نشط ومسموح
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          device: { $ref: '#/components/schemas/DeviceData' }
+        '403':
+          description: DEVICE_BLOCKED / LICENSE_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '404': { $ref: '#/components/responses/EnvelopeError' }
+        '401': { $ref: '#/components/responses/EnvelopeError' }
+        '422': { $ref: '#/components/responses/EnvelopeError' }
+  /devices/unregister:
+    post:
+      tags: [devices]
+      operationId: unregisterDevice
+      summary: إلغاء تسجيل جهاز من قناة Connector — Idempotent — لا مسح بيانات
+      description: >
+        active → unregistered (§6.3)؛ unregistered أصلاً → نجاح idempotent بلا
+        انتقال (unregistered=false)؛ blocked → DEVICE_BLOCKED (فك الحظر إداري
+        حصراً). البيانات تبقى كاملة — إعادة التسجيل ممكنة ضمن الحدود.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceUidRequest'
+      responses:
+        '200':
+          description: الحالة النهائية — unregistered يوضح إن كان انتقالاً فعلياً
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          device: { $ref: '#/components/schemas/DeviceData' }
+                          unregistered: { type: boolean }
+        '403':
+          description: DEVICE_BLOCKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '404': { $ref: '#/components/responses/EnvelopeError' }
+        '401': { $ref: '#/components/responses/EnvelopeError' }
         '422': { $ref: '#/components/responses/EnvelopeError' }
 components:
   securitySchemes:
@@ -347,3 +464,41 @@ components:
           type: object
           maxProperties: 20
           description: تفاصيل مختصرة ≤ 4KB — بيانات وصفية فقط
+    DeviceRegisterRequest:
+      type: object
+      required: [device_uid, type]
+      properties:
+        device_uid:
+          type: string
+          minLength: 1
+          maxLength: 191
+        type:
+          type: string
+          enum: [android, ios, windows, macos, linux, web]
+        os_name: { type: string, nullable: true, maxLength: 100 }
+        os_version: { type: string, nullable: true, maxLength: 50 }
+        app_version: { type: string, nullable: true, maxLength: 50 }
+        app_user_ref:
+          type: string
+          nullable: true
+          maxLength: 191
+          description: مرجع اختياري نصي من جهة العميل — تقليل جمع البيانات الشخصية (§4.11)
+    DeviceUidRequest:
+      type: object
+      required: [device_uid]
+      properties:
+        device_uid: { type: string, minLength: 1, maxLength: 191 }
+    DeviceData:
+      type: object
+      properties:
+        device_uid: { type: string }
+        type: { type: string, enum: [android, ios, windows, macos, linux, web] }
+        status: { type: string, enum: [active, unregistered, blocked] }
+        first_seen_at: { type: string, format: date-time, nullable: true }
+        last_seen_at: { type: string, format: date-time, nullable: true }
+    DeviceLimits:
+      type: object
+      description: شفافية السعة — الحد من limits.max_devices للترخيص الفعّال (null = بلا حد)
+      properties:
+        max_devices: { type: integer, nullable: true, minimum: 1 }
+        active_devices: { type: integer }

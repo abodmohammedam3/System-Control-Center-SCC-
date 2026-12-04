@@ -96,7 +96,11 @@
 تجاوز الميزة للتثبيت (FR-FEAT-002) — `is_enabled`, `source` (override في v1؛ plan محفوظ لمستقبل)، `updated_by` (foreignId→users)، فريد `(installation_id, product_feature_id)`. غياب الصف = افتراضي المنتج.
 
 ### مؤجل من نطاق M4 (SCC-ADR-019)
-- جداول المالية والأجهزة (`service_plans`, `invoices`, `payments`, `devices`, ...) تُنشأ في مراحلها وفق §14.
+- جداول المالية (`service_plans`, `invoices`, `payments`, ...) تُنشئ في مراحلها وفق §14.
+
+### devices (M7)
+
+جدول الأجهزة التابع للتثبيت (خطة التنفيذ §4.11، مواصفات البناء §5/§6.3، SCC-ADR-022): `device_uid` فريد داخل التثبيت حصراً — Unique مركب على `(installation_id, device_uid)`؛ `type` من قائمة مغلقة (android/ios/windows/macos/linux/web)؛ `os_name/os_version/app_version/app_user_ref` بيانات تعريف اختيارية مصغرة (تقليل جمع البيانات الشخصية)؛ `status` آلة الحالة §6.3 (`active/unregistered/blocked` — الانتقالات عبر Actions فقط)؛ `first_seen_at` لا يتغير أبداً و`last_seen_at` يتحدث عند register/check؛ `blocked_at/block_reason` عند الحظر الإداري بسبب إلزامي وتُنظف عند فك الحظر (الأثر التاريخي في Audit). لا مسار حذف — إلغاء التسجيل لا يمسح بيانات الجهاز. فهارس: `(installation_id, status)` لعدّ الحد (FR-LIC-008) و`last_seen_at` للفلاتر.
 
 ## 0.م5 الجداول المنشأة فعليًا في M5 (SCC-ADR-020)
 
@@ -134,7 +138,7 @@
 | التثبيتات والنشر (M3) | `installations`, `installation_credentials`, `deployments`, `deployment_release_history` |
 | الترخيص والاشتراك (M4) — **منشأة فعلياً** | `signing_keys`, `licenses`, `license_events`, `subscriptions`, `subscription_events`, `installation_features` |
 | المالية (M5) — **منشأة فعلياً** | `service_plans`, `invoice_sequences`, `invoices`, `invoice_items`, `payments`, `payment_allocations`, `financial_events` — المؤجلة: `credit_notes/refunds`, `currencies`, `exchange_rates` |
-| الأجهزة والمراقبة (M6/M7/M10) | `devices`, `heartbeats`, `connection_status_history`, `alerts` |
+| الأجهزة والمراقبة (M6/M7/M10) — **M6/M7 منشأتان فعلياً** | `heartbeats`, `connection_status_history` (M6)، `devices` (M7)، المؤجلة: `alerts` (M10 وفق §8-M10) |
 | الدعم والتحديث (M8/M9) | `support_sessions`, `support_authorizations`, `support_approval_tokens`, `support_events`, `connector_commands`, `update_approvals`, `update_reports` |
 | التدقيق والإعدادات (M1+) | `audit_logs`, `settings`, `api_nonces`, `idempotency_records` |
 
@@ -176,6 +180,6 @@
 
 أعمدة M6 على `installations`: `connection_status` (مشتق، مفهرس), `last_heartbeat_at`, `last_seen_ip`, `connector_version`, `connector_components` JSON, `environment_meta` JSON, `handshake_at`.
 
-المؤجل من مجال §5.6 إلى مراحله: `devices` (M7)، `alerts` (M10 وفق §8-M10)، وجداول الدعم والتحديث إلى M8/M9.
+من مجال §5.6: `devices` منشأة فعلياً في M7 (SCC-ADR-022)؛ المؤجل: `alerts` (M10 وفق §8-M10)، وجداول الدعم والتحديث إلى M8/M9.
 
 علاقات M6: Installation 1—N Heartbeat؛ Installation 1—N ConnectionStatusHistory؛ Installation 1—N ConnectorCommand؛ ConnectorCommand N—1 User (created_by، users.id داخلي bigint — ADR-019).

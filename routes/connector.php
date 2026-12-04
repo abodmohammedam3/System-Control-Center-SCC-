@@ -1,6 +1,7 @@
 <?php
 
 use App\Connector\Http\Controllers\CommandsController;
+use App\Connector\Http\Controllers\DevicesController;
 use App\Connector\Http\Controllers\HandshakeController;
 use App\Connector\Http\Controllers\HeartbeatController;
 use App\Connector\Http\Controllers\LicenseController;
@@ -23,6 +24,19 @@ Route::prefix('api/connector/v1')
             ->name('connector.heartbeat');
 
         Route::get('/license', LicenseController::class)->name('connector.license');
+
+        // نقاط الأجهزة — M7 (خطة التنفيذ §4.11/§8-M7): register وunregister
+        // مغيرا للحالة فخلف Idempotency؛ check قرار قراءة فوراً بلا مفتاح
+        Route::post('/devices/register', [DevicesController::class, 'register'])
+            ->middleware('connector.idempotency')
+            ->name('connector.devices.register');
+
+        Route::post('/devices/check', [DevicesController::class, 'check'])
+            ->name('connector.devices.check');
+
+        Route::post('/devices/unregister', [DevicesController::class, 'unregister'])
+            ->middleware('connector.idempotency')
+            ->name('connector.devices.unregister');
 
         Route::get('/commands', [CommandsController::class, 'index'])->name('connector.commands.index');
 

@@ -65,8 +65,11 @@ signature = HMAC-SHA256(secret, message)   # hex صغيرة
 | GET /license | أحدث ترخيص موقّع بأي حالة غير مسودة + المفتاح العام المطابق لـ `kid` الرمز. لا رمز إطلاقاً → `LICENSE_EXPIRED`. الحالة الإدارية (suspended/منتهٍ) تصل للـ Connector ليفصل القرار محلياً |
 | GET /commands | سحب الأوامر القابلة للتسليم (pending/delivered) الأقدم أولاً (≤ 10) — أول سحب يحول pending → delivered مرة واحدة؛ إعادة السحب تعيد نفس الأوامر لمنع الفقد |
 | POST /commands/{id}/result | تقرير نتيجة (succeeded/failed + تفاصيل ≤ 4KB) — Idempotent: أمر نهائي يعيد حالته دون تغيير أو ازدواج تدقيق؛ أمر منتهي المهلة يتحول expired ثم `COMMAND_EXPIRED` |
+| POST /devices/register | تسجيل جهاز مع فرض الحدود خادمياً (FR-LIC-008) والحظر — Idempotent؛ القسم `limits` في الاستجابة يوضح max_devices وactive_devices (M7، SCC-ADR-022) |
+| POST /devices/check | فحص خادمي قبل السماح بالاستخدام: active → مسموح ويحدّث last_seen؛ blocked → `DEVICE_BLOCKED` مع تسجيل المحاولة؛ غير مسجل/unregistered → `NOT_FOUND` — الفحص لا يسجل تلقائياً |
+| POST /devices/unregister | إلغاء تسجيل من القناة — Idempotent (unregistered أصلاً يعيد حالته بلا انتقال)؛ blocked → `DEVICE_BLOCKED` (فك الحظر إداري حصراً)؛ لا مسح لأي بيانات جهاز (§4.11) |
 
-نقاط الأجهزة (`/devices/*`) والتحديثات (`/updates/report`) وجلسات الدعم (`/support/session/*`) تُنفَّذ في مراحلها (M7/M9/M8) على نفس المصادقة — المسار الموثق في OPENAPI يشير إليها.
+نقاط الأجهزة (`/devices/*`) منفذة في M7 (SCC-ADR-022) على نفس المصادقة؛ التحديثات (`/updates/report`) وجلسات الدعم (`/support/session/*`) تُنفَّذ في مراحلها (M9/M8) — المسار الموثق في OPENAPI يشير إليها.
 
 ## 5. القائمة البيضاء المغلقة للأوامر (§7.4)
 
@@ -96,7 +99,8 @@ signature = HMAC-SHA256(secret, message)   # hex صغيرة
 | MISSING_HEADERS | 400 | ترويسة ناقصة (إضافة موثقة ADR-021) |
 | INSTALLATION_SUSPENDED | 403 | التثبيت suspended/expired/archived (بعد نجاح المصادقة) |
 | LICENSE_EXPIRED | 403 | لا ترخيص موقّع للتثبيت عند GET /license |
-| DEVICE_BLOCKED / DEVICE_LIMIT_REACHED / FEATURE_NOT_ENABLED | 403 | محفوظة لنقاط M7 |
+| DEVICE_BLOCKED / DEVICE_LIMIT_REACHED | 403 | نقاط الأجهزة M7 (ADR-022): الجهاز المحظور لا يعيد تسجيل نفسه تلقائياً؛ الحد مفروض خادمياً عند التسجيل |
+| FEATURE_NOT_ENABLED | 403 | محفوظة لنقطة features/check في مراحلها |
 | RATE_LIMITED | 429 | تجاوز حد المعدل (مع Retry-After) |
 | VALIDATION_ERROR | 422 | بيانات غير صالحة (تفاصيل الحقول داخل error.details) |
 | NOT_FOUND | 404 | مورد غير موجود أو لا يخص التثبيت المصادق عليه |
