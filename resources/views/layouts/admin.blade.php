@@ -69,6 +69,7 @@
             @endcan
             @can('monitoring.view')
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('monitoring.*') ? 'active' : '' }}" href="{{ route('monitoring.index') }}">{{ __('connector.monitoring_title') }}</a></li>
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('alerts.*') ? 'active' : '' }}" href="{{ route('alerts.index') }}">{{ __('monitoring.alerts_title') }}</a></li>
             @endcan
             @can('devices.view')
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('devices.*') ? 'active' : '' }}" href="{{ route('devices.index') }}">{{ __('devices.nav.devices') }}</a></li>

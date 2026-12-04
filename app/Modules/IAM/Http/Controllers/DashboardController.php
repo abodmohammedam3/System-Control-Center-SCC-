@@ -2,24 +2,24 @@
 
 namespace App\Modules\IAM\Http\Controllers;
 
-use App\Models\User;
-use App\Modules\Audit\Models\AuditLog;
-use App\Modules\IAM\Models\Role;
+use App\Modules\Monitoring\Actions\BuildDashboardMetricsAction;
 use Illuminate\View\View;
 
 /**
- * لوحة تحكم مبدئية لـ M1 — اللوحة الكاملة (بطاقات، تنبيهات، Cache 60 ثانية) تنفذ في M10.
+ * لوحة تحكم SCC — اللوحة الكاملة المرحلة M10 (خطة التنفيذ §8-M10، مواصفات
+ * البناء §Dashboard): بطاقات العملاء والتثبيتات وOnline/Offline، تراخيص
+ * واشتراكات قريبة الانتهاء (نافذة قابلة للضبط)، جلسات دعم نشطة، آخر 20 حدثاً
+ * من Audit، والتنبيهات — كل الاستعلامات مجمّعة عبر BuildDashboardMetricsAction
+ * مع Cache قصير 60 ثانية.
+ * الوصول لمصادق نشط كما في M1 (الصفحة بوابة الدخول الرئيسية)، والأقسام
+ * الحساسة تُخفى خادمياً وفق الصلاحيات (Blade @can يستخدم Gate الخادمي).
  */
 final class DashboardController
 {
-    public function __invoke(): View
+    public function __invoke(BuildDashboardMetricsAction $metrics): View
     {
         return view('dashboard.index', [
-            'usersTotal' => User::query()->count(),
-            'usersActive' => User::query()->where('status', 'active')->count(),
-            'rolesCount' => Role::query()->count(),
-            'twoFactorCount' => User::query()->whereNotNull('two_factor_enabled_at')->count(),
-            'recentAudit' => AuditLog::query()->orderByDesc('occurred_at')->orderByDesc('id')->limit(10)->get(),
+            'metrics' => $metrics(),
         ]);
     }
 }

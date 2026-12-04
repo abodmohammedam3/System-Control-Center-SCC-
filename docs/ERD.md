@@ -214,3 +214,15 @@
 علاقات M9: Product 1—N Release؛ ProductComponent 1—N Release؛ Installation 1—N UpdateApproval؛ Release 1—N UpdateApproval/UpdateReport؛ Deployment 1—N DeploymentReleaseHistory؛ UpdateApproval 1—1 UpdateApprovalToken؛ UpdateReport N—1 UpdateApproval (سلسلة الإثبات).
 
 قواعد العرض المتاح (SCC-ADR-024): الإصدارات released حصراً تظهر في `available_updates`؛ والمقارنة دلالية عبر `Semver` — الإصدار غير القابل للتحليل لا يعرض متاحاً أبداً، وإصدار النشر غير المعروف (null) يعرض أحدث released للمكون حصراً.
+
+## 8. جداول M10 المنشأة فعلياً (التنبيهات — SCC-ADR-025)
+
+### alerts — مركز التنبيهات الداخلية
+- أعمدة: `id` (ULID)، `type` (قائمة مغلقة: offline_detected، connection_returned، license_expiry_warning، license_grace_entered، license_expired، subscription_expiry_warning، subscription_expired)، `severity` (info/warning/critical — مشتقة خادمياً من النوع)، `subject_type`/`subject_id` (polymorphic نصي — License/Subscription/Installation)، `installation_id` (FK nullable nullOnDelete — فلترة وعرض مباشر)، `title`، `body`، `meta` (json nullable)، `email_queued_at` (nullable — وقت صفّ بريد التنبيه في Queue)، `acknowledged_at`، `acknowledged_by` (FK users nullable)، `timestamps`.
+- فهارس: `type`، `severity`، `subject_type`، `subject_id`، `installation_id`، `email_queued_at`، `acknowledged_at`، `(acknowledged_at, created_at)`، `(type, created_at)` — قوائم الفلاتر وPagination (§11).
+- الإنشاء حصراً عبر `RaiseAlertAction` — لا مسارات تعديل أو حذف HTTP؛ الإقرار تحديث شرطي بمعاملة واحدة مع Audit (أول إقرار حصراً، لا استبدال أثر).
+- مصادر التنبيه مرة واحدة لكل حدث: التحوّل يُلتقط مرة في `ConnectionStatusService` (§6.5: تنبيه واحد لكل تحوّل)، وعتبات الانتهاء تفحص أحداث التحذير السابقة (نمط M4: SCC-ADR-019 §5).
+
+علاقات M10: Alert N—1 Installation (اختياري)؛ Alert N—1 subject polymorphic؛ Alert N—1 User عبر acknowledged_by. جداول المصادر القائمة لا تتغير — alerts طبقة عرض فوق الأحداث الموجودة.
+
+الحد المعروف: التنبيه ليس ضمانة توصيل بريد — البريد اختياري عبر إعداد `alert_email_recipients` (فارغ افتراضياً = داخلي فقط)، وفشل البريد لا يعيد رفع التنبيه (§11: Queue مع إعادة محاولة الـ Mailable نفسه).

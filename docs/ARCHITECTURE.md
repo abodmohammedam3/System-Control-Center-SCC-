@@ -7,6 +7,9 @@
 ## 2. الوحدات
 
 `app/Modules/`: IAM، Customers، Products، Installations، Deployments، Licensing، Subscriptions، Billing، Payments، Features، Devices، Monitoring، Support، Releases، Updates، Audit، Notifications، Settings.
+
+وحدة Monitoring تحمل في M10: نماذج Heartbeat/ConnectionStatusHistory (قناة M6)، جدول التنبيهات `alerts` ومركزها (RaiseAlertAction، AlertController، صفحة التنبيهات)، وبناء مؤشرات لوحة التحكم (BuildDashboardMetricsAction — استعلامات مجمّعة مع Cache 60 ثانية). وحدة Notifications تبقى مكاناً للرسائل المستقبلية — البريد التشغيلي للتنبيهات في وحدة Monitoring (SCC-ADR-025).
+
 إضافة إلى `app/Connector/` (Middleware المصادقة، مدقق التوقيع، Controllers، Resources) الخاصة بقناة Connector API.
 
 > حزمة `packages/scc-connector-laravel/` وتطبيق `demo/target-app/` تُنشآن في المرحلة M6 وفق خطة التنفيذ §12.

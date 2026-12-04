@@ -7,6 +7,8 @@ use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Installations\Models\Installation;
 use App\Modules\Licensing\Models\License;
 use App\Modules\Licensing\Models\LicenseEvent;
+use App\Modules\Monitoring\Actions\RaiseAlertAction;
+use App\Modules\Monitoring\Models\Alert;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +26,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class EvaluateLicenseStatusAction
 {
+    public function __construct(private readonly RaiseAlertAction $raiseAlert) {}
+
     public function __invoke(?User $actor, License $license, ?Carbon $now = null): License
     {
         $now ??= Carbon::now();
@@ -75,6 +79,19 @@ final class EvaluateLicenseStatusAction
                     'reason' => 'grace_period_entered',
                     'grace_ends_at' => $graceEndsAt->utc()->toIso8601String(),
                 ], null, null, null, $actor);
+
+                // M10: تنبيه دخول فترة السماح — تحوّل يحدث مرة واحدة (SCC-ADR-025)
+                ($this->raiseAlert)(
+                    Alert::TYPE_LICENSE_GRACE_ENTERED,
+                    __('monitoring.title_license_grace', ['id' => $license->id]),
+                    __('monitoring.body_license_grace', ['grace' => $graceEndsAt->utc()->toDateTimeString()]),
+                    $license,
+                    [
+                        'grace_ends_at' => $graceEndsAt->utc()->toIso8601String(),
+                        'grace_period_days' => $license->grace_period_days,
+                    ],
+                    (string) $license->installation_id,
+                );
             }
 
             return $license;
@@ -113,6 +130,22 @@ final class EvaluateLicenseStatusAction
 
         // التثبيت النشط بلا ترخيص صالح ينتقل expired آليًا (§7: active → expired آلي)
         $installation = $license->installation;
+
+        // M10: تنبيه انتهاء الترخيص — انتقال يحدث مرة واحدة (SCC-ADR-025)
+        if ($old !== 'expired') {
+            ($this->raiseAlert)(
+                Alert::TYPE_LICENSE_EXPIRED,
+                __('monitoring.title_license_expired', ['id' => $license->id]),
+                __('monitoring.body_license_expired', ['installation' => $installation->name]),
+                $license,
+                [
+                    'ended_at' => $license->ends_at->utc()->toIso8601String(),
+                    'grace_period_days' => $license->grace_period_days,
+                    'installation_status_after' => $installation->status,
+                ],
+                (string) $license->installation_id,
+            );
+        }
 
         if ($installation->status === 'active') {
             $installation->forceFill([
@@ -183,6 +216,21 @@ final class EvaluateLicenseStatusAction
                 'threshold_days' => $threshold,
                 'days_remaining' => $daysRemaining,
             ], null, null, null, $actor);
+
+            // M10: التنبيه يظهر في مركز التنبيهات بجانب الحدث والـ Audit (§8-M10) —
+            // عتبة واحدة لكل مستوى فلا تكرار (الفحص أعلاه بالفعل يستبعد المحذّرة سابقًا)
+            ($this->raiseAlert)(
+                Alert::TYPE_LICENSE_EXPIRY_WARNING,
+                __('monitoring.title_license_expiry', ['days' => $daysRemaining]),
+                __('monitoring.body_license_expiry', ['threshold' => $threshold, 'ends' => $license->ends_at->utc()->toDateTimeString()]),
+                $license,
+                [
+                    'threshold_days' => $threshold,
+                    'days_remaining' => $daysRemaining,
+                    'ends_at' => $license->ends_at->utc()->toIso8601String(),
+                ],
+                (string) $license->installation_id,
+            );
         }
     }
 }

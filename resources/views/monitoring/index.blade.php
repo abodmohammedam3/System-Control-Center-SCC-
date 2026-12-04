@@ -10,6 +10,16 @@
         </div>
     </div>
 
+    {{-- مركز التنبيهات — M10: شريط التنبيهات غير المقروءة --}}
+    <div class="alert alert-{{ $unreadCount > 0 ? 'warning' : 'light border' }} d-flex justify-content-between align-items-center py-2 mb-3">
+        <span>
+            {{ __('monitoring.dash_alerts') }}:
+            <strong>{{ $unreadCount }}</strong>
+            {{ __('monitoring.dash_alerts_unread') }}
+        </span>
+        <a href="{{ route('alerts.index') }}" class="btn btn-sm btn-outline-dark">{{ __('monitoring.alerts_view_all') }}</a>
+    </div>
+
     <div class="row g-3 mb-3">
         <div class="col-md-4">
             <div class="card shadow-sm h-100 border-start border-success border-3">

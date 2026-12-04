@@ -104,6 +104,8 @@ class RolesAndPermissionsSeeder extends Seeder
         ['name' => 'releases.create', 'title' => 'تسجيل إصدار جديد لمكون منتج', 'module' => 'releases'],
         ['name' => 'releases.update', 'title' => 'تعديل إصدار ونشره وسحبه', 'module' => 'releases'],
         ['name' => 'updates.request', 'title' => 'طلب موافقة العميل على تحديث وإلغاء الطلب', 'module' => 'releases'],
+        // صلاحيات M10 — مركز التنبيهات (خطة التنفيذ §8-M10، مواصفات البناء §Monitoring)
+        ['name' => 'monitoring.acknowledge', 'title' => 'الإقرار بالتنبيهات واعتبارها معالجة', 'module' => 'monitoring'],
     ];
 
     /**
@@ -139,6 +141,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 'support.view', 'support.request', 'support.terminate', 'support.authorizations.manage',
                 // M9: الإصدارات والتحديثات — تسجيل ونشر وسحب الإصدارات وطلب موافقات العملاء (§9.2)
                 'releases.view', 'releases.create', 'releases.update', 'updates.request',
+                // M10: الإقرار بالتنبيهات التشغيلية — مدير العمليات يعالج الانقطاعات وقرب الانتهاء
+                'monitoring.acknowledge',
             ],
         ],
         'support_agent' => [

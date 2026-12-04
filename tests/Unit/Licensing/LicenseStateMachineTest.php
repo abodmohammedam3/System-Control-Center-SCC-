@@ -183,11 +183,11 @@ final class LicenseStateMachineTest extends TestCase
         ]);
 
         // قبل الانتهاء (بما فيها اللحظة نفسها): لا تغيير — grace تبدأ بعد ends_at صرامةً
-        $same = (new EvaluateLicenseStatusAction)(null, $license, Carbon::parse('2026-03-01T00:00:00Z'));
+        $same = (app(EvaluateLicenseStatusAction::class))(null, $license, Carbon::parse('2026-03-01T00:00:00Z'));
         $this->assertSame('active', $same->status);
 
         // أول لحظة تجاوز: دخول السماح
-        $grace = (new EvaluateLicenseStatusAction)(null, $license, Carbon::parse('2026-03-01T00:00:01Z'));
+        $grace = (app(EvaluateLicenseStatusAction::class))(null, $license, Carbon::parse('2026-03-01T00:00:01Z'));
         $this->assertSame('grace', $grace->status);
         $this->assertNotNull($grace->grace_started_at);
 
@@ -195,14 +195,14 @@ final class LicenseStateMachineTest extends TestCase
         $this->assertContains('grace_entered', $types);
 
         // داخل السماح: ما زال grace
-        $still = (new EvaluateLicenseStatusAction)(null, $license->fresh(), Carbon::parse('2026-03-08T00:00:00Z'));
+        $still = (app(EvaluateLicenseStatusAction::class))(null, $license->fresh(), Carbon::parse('2026-03-08T00:00:00Z'));
         $this->assertSame('grace', $still->status);
 
         // بعد السماح: انتهاء + تثبيت نشط ينتقل expired آليًا (§7)
         $installation = $license->installation;
         $installation->forceFill(['status' => 'active', 'activated_at' => now()])->save();
 
-        $expired = (new EvaluateLicenseStatusAction)(null, $license->fresh(), Carbon::parse('2026-03-08T00:00:01Z'));
+        $expired = (app(EvaluateLicenseStatusAction::class))(null, $license->fresh(), Carbon::parse('2026-03-08T00:00:01Z'));
         $this->assertSame('expired', $expired->status);
         $this->assertNotNull($expired->expired_at);
         $this->assertSame('expired', $installation->fresh()->status);
@@ -220,7 +220,7 @@ final class LicenseStateMachineTest extends TestCase
             'grace_period_days' => 0,
         ]);
 
-        $expired = (new EvaluateLicenseStatusAction)(null, $license, Carbon::parse('2026-03-01T00:00:01Z'));
+        $expired = (app(EvaluateLicenseStatusAction::class))(null, $license, Carbon::parse('2026-03-01T00:00:01Z'));
         $this->assertSame('expired', $expired->status);
     }
 
@@ -234,7 +234,7 @@ final class LicenseStateMachineTest extends TestCase
                 'grace_period_days' => 0,
             ]);
 
-            $result = (new EvaluateLicenseStatusAction)(null, $license, Carbon::parse('2026-06-01T00:00:00Z'));
+            $result = (app(EvaluateLicenseStatusAction::class))(null, $license, Carbon::parse('2026-06-01T00:00:00Z'));
             $this->assertSame($status, $result->status, "الحالة $status لا تنتقل زمنيًا");
         }
     }
@@ -380,15 +380,15 @@ final class LicenseStateMachineTest extends TestCase
         ]);
 
         $at = Carbon::parse('2026-03-03T00:00:00Z'); // متبقٍ 29 يومًا → عتبة 30
-        (new EvaluateLicenseStatusAction)(null, $license, $at);
-        (new EvaluateLicenseStatusAction)(null, $license, $at);
+        (app(EvaluateLicenseStatusAction::class))(null, $license, $at);
+        (app(EvaluateLicenseStatusAction::class))(null, $license, $at);
 
         $warnings = LicenseEvent::query()->where('license_id', $license->id)->where('type', 'expiry_warning')->get();
         $this->assertCount(1, $warnings);
         $this->assertSame(30, $warnings[0]->payload['threshold_days']);
 
         $at14 = Carbon::parse('2026-03-19T00:00:00Z'); // متبقٍ 13 يومًا → عتبة 14
-        (new EvaluateLicenseStatusAction)(null, $license->fresh(), $at14);
+        (app(EvaluateLicenseStatusAction::class))(null, $license->fresh(), $at14);
 
         $warnings = LicenseEvent::query()->where('license_id', $license->id)->where('type', 'expiry_warning')->get();
         $this->assertCount(2, $warnings);
@@ -396,7 +396,7 @@ final class LicenseStateMachineTest extends TestCase
 
         // عتبات متعددة دفعة واحدة (7 و1)
         $at1 = Carbon::parse('2026-03-31T12:00:00Z'); // متبقٍ أقل من يوم → عتبتا 7 و1
-        (new EvaluateLicenseStatusAction)(null, $license->fresh(), $at1);
+        (app(EvaluateLicenseStatusAction::class))(null, $license->fresh(), $at1);
 
         $warnings = LicenseEvent::query()->where('license_id', $license->id)->where('type', 'expiry_warning')->get();
         $this->assertCount(4, $warnings);

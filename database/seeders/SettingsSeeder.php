@@ -30,6 +30,12 @@ class SettingsSeeder extends Seeder
         'connector_command_ttl_hours' => 168,
         // الإصدارات والتحديثات (M9) — مهلة رابط موافقة العميل على التحديث (§4.13)
         'update_approval_ttl_hours' => 72,
+        // المراقبة والتنبيهات (M10) — نافذة «قريب الانتهاء» في لوحة التحكم
+        // (مواصفات البناء §Dashboard: «تنتهي خلال 30 يوماً (قابلة للضبط)»)
+        'dashboard_expiry_window_days' => 30,
+        // مستلمو بريد التنبيهات — فارغ افتراضياً: تنبيه داخلي فقط حتى يقرر
+        // مدير المنصة تفعيل البريد بقائمة مستلمين صريحة (SCC-ADR-025)
+        'alert_email_recipients' => '',
     ];
 
     public function run(): void

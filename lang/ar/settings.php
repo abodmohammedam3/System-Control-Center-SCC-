@@ -24,7 +24,11 @@ return [
         'api_rate_limit_per_min' => 'حد معدل الطلبات لكل دقيقة',
         'clock_skew_sec' => 'فارق الساعة المسموح (ثانية)',
         'billing_default_currency' => 'عملة الفوترة الافتراضية',
+        'heartbeats_retention_days' => 'مدة الاحتفاظ بالنبضات (يوم)',
+        'connector_command_ttl_hours' => 'مهلة انتظار نتيجة أمر Connector (ساعة)',
         'update_approval_ttl_hours' => 'صلاحية رابط موافقة التحديث (ساعة)',
+        'dashboard_expiry_window_days' => 'نافذة «قريب الانتهاء» في لوحة التحكم (يوم)',
+        'alert_email_recipients' => 'مستلمو بريد التنبيهات (قائمة مفصولة بفواصل)',
     ],
     'note' => 'الأوقات تُخزَّن UTC. القيم الافتراضية وفق القسم 11 من مواصفات البناء.',
 ];

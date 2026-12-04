@@ -24,7 +24,11 @@ return [
         'api_rate_limit_per_min' => 'API rate limit per minute',
         'clock_skew_sec' => 'Allowed clock skew (seconds)',
         'billing_default_currency' => 'Default billing currency',
+        'heartbeats_retention_days' => 'Heartbeat retention (days)',
+        'connector_command_ttl_hours' => 'Connector command result wait (hours)',
         'update_approval_ttl_hours' => 'Update approval link validity (hours)',
+        'dashboard_expiry_window_days' => 'Dashboard "nearing expiry" window (days)',
+        'alert_email_recipients' => 'Alert email recipients (comma-separated list)',
     ],
     'note' => 'Times are stored in UTC. Defaults per build spec section 11.',
 ];

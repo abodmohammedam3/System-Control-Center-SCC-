@@ -40,6 +40,11 @@ return [
             'connector_command_ttl_hours' => ['type' => 'integer', 'min' => 1, 'max' => 720],
             // الإصدارات والتحديثات (M9): مهلة صلاحية رابط موافقة العميل على التحديث
             'update_approval_ttl_hours' => ['type' => 'integer', 'min' => 1, 'max' => 720],
+            // المراقبة والتنبيهات (M10): نافذة "قريب الانتهاء" في لوحة التحكم —
+            // مواصفات البناء §Dashboard: «تنتهي خلال 30 يوماً (قابلة للضبط)»
+            'dashboard_expiry_window_days' => ['type' => 'integer', 'min' => 1, 'max' => 365],
+            // مستلمو بريد التنبيهات (M10) — نص مفصول بفواصل؛ فارغ = تنبيه داخلي فقط
+            'alert_email_recipients' => ['type' => 'string', 'max' => 500],
         ],
     ],
 

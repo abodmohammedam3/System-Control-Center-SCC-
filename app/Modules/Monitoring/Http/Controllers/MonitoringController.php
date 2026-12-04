@@ -3,6 +3,7 @@
 namespace App\Modules\Monitoring\Http\Controllers;
 
 use App\Modules\Installations\Models\Installation;
+use App\Modules\Monitoring\Models\Alert;
 use App\Modules\Monitoring\Models\Heartbeat;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -30,6 +31,7 @@ final class MonitoringController
         return view('monitoring.index', [
             'installations' => $installations,
             'statusFilter' => $statusFilter,
+            'unreadCount' => Alert::query()->unread()->count(),
             'counts' => [
                 'online' => Installation::query()->where('connection_status', 'online')->count(),
                 'offline' => Installation::query()->where('connection_status', 'offline')->count(),

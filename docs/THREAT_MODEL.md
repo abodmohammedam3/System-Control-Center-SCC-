@@ -79,6 +79,17 @@
 
 الحد المعروف §2-5 يبقى ملزماً: Rollback يعتمد آلية النشر لدى العميل — SCC يوثق النتيجة والإصدارين ولا يدعي تنفيذ تثبيت الملفات.
 
+## 0.م10 سطح أمني M10 (المطبق فعليًا ومختبرًا)
+
+| التهديد (M10) | الضوابط المطبقة | الاختبار المثبت |
+|---|---|---|
+| إغراق قائمة التنبيهات (Alert Flooding) | تنبيه واحد لكل تحوّل (§6.5 — الحارس الشرطي في ConnectionStatusService) وعتبة واحدة لكل مستوى (نمط M4: فحص أحداث التحذير السابقة) — لا تكرار مهما تكرر الفحص | `AlertsTest::offline_transition_raises_single_alert`، `ExpiryAlertsTest` (إعادة التقييم بلا تكرار) |
+| وصول/إقرار بلا صلاحية | العرض خلف monitoring.view والإقرار خلف صلاحية خاصة منفصلة monitoring.acknowledge — Deny by default + قائمة أدوار صارمة | `AlertsTest::acknowledge_requires_dedicated_permission`، `alerts_index_requires_monitoring_view` |
+| سباق إقرارين على نفس التنبيه (استبدال أثر المعالجة) | تحديث شرطي `WHERE acknowledged_at IS NULL` داخل معاملة — أول إقرار حصراً يُوثق والثاني مرفوض برسالة صريحة | `AlertsTest::acknowledge_sets_state_and_audits_atomically` |
+| إخفاء أحداث Audit لمن لا يملك قراءتها | بطاقة «آخر 20 حدثاً» خلف audit.view خادمياً (Blade @can على Gate الخادم) — من قام بحظرها في M1 يبقى مطبقاً في اللوحة الكاملة | `DashboardTest::dashboard_blocks_gated_by_permissions` |
+| تسريب بيانات أسماء/عملاء في بريد التنبيه | البريد لمستلمين معدّين صراحة من إعداد الإدارة فقط، وبلا مستلمين لا يُصفّ بريد إطلاقاً (داخلي حصراً)، والمحتوى عنوان ونص دون أسرار (§0.1-10) | `AlertsTest::no_email_without_configured_recipients`، `alert_email_queued_to_configured_recipients_only` |
+| أرقام لوحة مضللة أو مفقودة | كل رقم استعلام فعلي مجمّع واحد على الجداول المصدرية (لا مشتقات مخزنة) مع Cache قصير 60 ثانية موثق في الواجهة | `DashboardTest::numbers_match_actual_data`، `dashboard_uses_short_cache` |
+
 ## 1. التهديدات والضوابط (خارطة المجموع — تُفعَّل في مراحلها)
 
 | التهديد | الضوابط |

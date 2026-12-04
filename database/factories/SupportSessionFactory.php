@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\Models\User;
 use App\Modules\Installations\Models\Installation;
 use App\Modules\Support\Models\SupportSession;
+use Closure;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -17,7 +18,11 @@ class SupportSessionFactory extends Factory
     public function definition(): array
     {
         return [
-            'installation_id' => Installation::factory()->active()->create()->id,
+            // إنشاء التثبيت الافتراضي كسول — لا صفوف شاردة عند تمرير installation_id صراحة
+            // (القيمة الخام في attributes تكون قيمة المستدعي أو نفس الإغلاق قبل التوسيع)
+            'installation_id' => fn (array $attributes): string => ($attributes['installation_id'] ?? null) instanceof Closure
+                ? Installation::factory()->active()->create()->id
+                : (string) ($attributes['installation_id'] ?? Installation::factory()->active()->create()->id),
             'requested_by' => User::factory()->withPassword('secret-password-1'),
             'agent_id' => User::factory()->withPassword('secret-password-1'),
             'status' => SupportSession::STATUS_REQUESTED,

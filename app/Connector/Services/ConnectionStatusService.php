@@ -3,6 +3,8 @@
 namespace App\Connector\Services;
 
 use App\Modules\Installations\Models\Installation;
+use App\Modules\Monitoring\Actions\RaiseAlertAction;
+use App\Modules\Monitoring\Models\Alert;
 use App\Modules\Monitoring\Models\ConnectionStatusHistory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -13,9 +15,14 @@ use Illuminate\Support\Facades\DB;
  * الصف الجاري (to_at)، ويتحدث الأعمدة المشتقة على التثبيت داخل معاملة واحدة.
  * القفل الصفّي على التثبيت يمنع سباق نبضة واصلة مع المكتشف المجدول للانقطاع.
  * سجل التاريخ نفسه هو أثر الاتصال — لا داعي لتكراره في audit_logs (SCC-ADR-021).
+ * M10 — التنبيهات: «تنبيه واحد لكل تحوّل» (§6.5) — داخل نفس المعاملة: انقطاع
+ * يرفع offline_detected، والعودة من offline (لا من never_connected — أول اتصال
+ * ليس عودة عن انقطاع) ترفع connection_returned (SCC-ADR-025).
  */
 final class ConnectionStatusService
 {
+    public function __construct(private readonly RaiseAlertAction $raiseAlert) {}
+
     /** تسجيل اتصال ناجح (Heartbeat/Handshake) — الانتقال إلى online عند التحوّل فقط. */
     public function markOnline(Installation $installation, ?string $ip, ?Carbon $at = null): bool
     {
@@ -30,6 +37,10 @@ final class ConnectionStatusService
                 return false;
             }
 
+            // العودة عن انقطاع فعلي فقط (offline → online) — أول اتصال من
+            // never_connected تسجيل تاريخ دون تنبيه (SCC-ADR-025).
+            $wasOffline = $fresh->connection_status === 'offline';
+
             $this->closeOpenRow($fresh, $at);
 
             ConnectionStatusHistory::query()->create([
@@ -39,6 +50,16 @@ final class ConnectionStatusService
             ]);
 
             $fresh->forceFill(['connection_status' => 'online'])->save();
+
+            if ($wasOffline) {
+                ($this->raiseAlert)(
+                    Alert::TYPE_CONNECTION_RETURNED,
+                    __('monitoring.title_returned', ['name' => $fresh->name]),
+                    __('monitoring.body_returned', ['name' => $fresh->name, 'at' => $at->utc()->toDateTimeString()]),
+                    $fresh,
+                    ['at' => $at->utc()->toIso8601String(), 'ip' => $ip],
+                );
+            }
 
             return true;
         });
@@ -69,6 +90,18 @@ final class ConnectionStatusService
             ]);
 
             $fresh->forceFill(['connection_status' => 'offline'])->save();
+
+            // تنبيه واحد لكل تحوّل (§6.5) — داخل نفس المعاملة مع التحوّل (§0.1-11)
+            ($this->raiseAlert)(
+                Alert::TYPE_OFFLINE_DETECTED,
+                __('monitoring.title_offline', ['name' => $fresh->name]),
+                __('monitoring.body_offline', ['name' => $fresh->name, 'last' => $fresh->last_heartbeat_at?->utc()->toDateTimeString()]),
+                $fresh,
+                [
+                    'last_heartbeat_at' => $fresh->last_heartbeat_at?->utc()->toIso8601String(),
+                    'offline_after_seconds' => $fresh->offlineAfterSeconds(),
+                ],
+            );
 
             return true;
         });

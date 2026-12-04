@@ -18,9 +18,10 @@ use App\Modules\Installations\Http\Controllers\DeploymentController;
 use App\Modules\Installations\Http\Controllers\InstallationCommandController;
 use App\Modules\Installations\Http\Controllers\InstallationController;
 use App\Modules\Installations\Http\Controllers\InstallationCredentialController;
+use App\Modules\Monitoring\Http\Controllers\AlertController;
+use App\Modules\Monitoring\Http\Controllers\MonitoringController;
 use App\Modules\Licensing\Http\Controllers\LicenseController;
 use App\Modules\Licensing\Http\Controllers\LicenseLifecycleController;
-use App\Modules\Monitoring\Http\Controllers\MonitoringController;
 use App\Modules\Products\Http\Controllers\ProductComponentController;
 use App\Modules\Products\Http\Controllers\ProductController;
 use App\Modules\Products\Http\Controllers\ProductFeatureController;
@@ -272,6 +273,16 @@ Route::middleware(['auth', 'user.active', 'iam.session'])->group(function (): vo
     Route::get('/monitoring/{installation}', [MonitoringController::class, 'show'])
         ->middleware('permission:monitoring.view')
         ->name('monitoring.show');
+
+    // مركز التنبيهات (M10) — خطة التنفيذ §8-M10، مواصفات البناء §Monitoring:
+    // العرض للقارئ (monitoring.view)، والإقرار بصلاحية خاصة (monitoring.acknowledge)
+    Route::get('/alerts', [AlertController::class, 'index'])
+        ->middleware('permission:monitoring.view')
+        ->name('alerts.index');
+
+    Route::post('/alerts/{alert}/acknowledge', [AlertController::class, 'acknowledge'])
+        ->middleware('permission:monitoring.acknowledge')
+        ->name('alerts.acknowledge');
 
     // الأجهزة (M7) — قائمة بفلاتر، تفصيل بسجل العمليات، إلغاء تسجيل وحظر/فك حظر
     // بسبب إلزامي (خطة التنفيذ §4.11/§8-M7، مواصفات البناء §9.2) — الانتقالات عبر Actions
