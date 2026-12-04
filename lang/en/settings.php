@@ -10,6 +10,7 @@ return [
     'must_be_array' => 'Value must be a list: :key',
     'must_be_numeric_array' => 'List must contain numbers only: :key',
     'out_of_range' => 'Value out of allowed range (:min – :max): :key',
+    'string_too_long' => 'String exceeds maximum length (:max): :key',
     'keys' => [
         'heartbeat_interval_sec' => 'Heartbeat interval (seconds)',
         'offline_after_missed' => 'Missed intervals before Offline',
@@ -20,6 +21,7 @@ return [
         'expiry_alert_days' => 'License expiry alert days',
         'api_rate_limit_per_min' => 'API rate limit per minute',
         'clock_skew_sec' => 'Allowed clock skew (seconds)',
+        'billing_default_currency' => 'Default billing currency',
     ],
     'note' => 'Times are stored in UTC. Defaults per build spec section 11.',
 ];

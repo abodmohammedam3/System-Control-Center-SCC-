@@ -1,6 +1,10 @@
 <?php
 
 use App\Modules\Audit\Http\Controllers\AuditLogController;
+use App\Modules\Billing\Http\Controllers\BillingReportController;
+use App\Modules\Billing\Http\Controllers\InvoiceController;
+use App\Modules\Billing\Http\Controllers\PaymentController;
+use App\Modules\Billing\Http\Controllers\ServicePlanController;
 use App\Modules\Customers\Http\Controllers\CustomerContactController;
 use App\Modules\Customers\Http\Controllers\CustomerController;
 use App\Modules\Features\Http\Controllers\InstallationFeatureController;
@@ -320,4 +324,95 @@ Route::middleware(['auth', 'user.active', 'iam.session'])->group(function (): vo
         Route::post('/subscriptions/{subscription}/cancel', [SubscriptionController::class, 'cancel'])->name('subscriptions.cancel');
         Route::post('/subscriptions/{subscription}/evaluate', [SubscriptionController::class, 'evaluate'])->name('subscriptions.evaluate');
     });
+
+    // المالية (M5) — خطط الخدمة والأسعار؛ لا مسارات حذف، retired نهائي
+    Route::get('/billing/plans', [ServicePlanController::class, 'index'])
+        ->middleware('permission:billing.plans.view')
+        ->name('billing.plans.index');
+
+    Route::get('/billing/plans/create', [ServicePlanController::class, 'create'])
+        ->middleware('permission:billing.plans.create')
+        ->name('billing.plans.create');
+
+    Route::post('/billing/plans', [ServicePlanController::class, 'store'])
+        ->middleware('permission:billing.plans.create')
+        ->name('billing.plans.store');
+
+    Route::get('/billing/plans/{plan}', [ServicePlanController::class, 'show'])
+        ->middleware('permission:billing.plans.view')
+        ->name('billing.plans.show');
+
+    Route::middleware('permission:billing.plans.update')->group(function (): void {
+        Route::get('/billing/plans/{plan}/edit', [ServicePlanController::class, 'edit'])->name('billing.plans.edit');
+        Route::put('/billing/plans/{plan}', [ServicePlanController::class, 'update'])->name('billing.plans.update');
+    });
+
+    Route::patch('/billing/plans/{plan}/status', [ServicePlanController::class, 'setStatus'])
+        ->middleware('permission:billing.plans.archive')
+        ->name('billing.plans.status');
+
+    // الفواتير (M5) — لا مسارات حذف؛ الصرف والإلغاء عبر آلة الحالة فقط
+    Route::get('/invoices', [InvoiceController::class, 'index'])
+        ->middleware('permission:billing.invoices.view')
+        ->name('billing.invoices.index');
+
+    Route::get('/invoices/create', [InvoiceController::class, 'create'])
+        ->middleware('permission:billing.invoices.create')
+        ->name('billing.invoices.create');
+
+    Route::post('/invoices', [InvoiceController::class, 'store'])
+        ->middleware('permission:billing.invoices.create')
+        ->name('billing.invoices.store');
+
+    Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])
+        ->middleware('permission:billing.invoices.view')
+        ->name('billing.invoices.show');
+
+    Route::middleware('permission:billing.invoices.update')->group(function (): void {
+        Route::get('/invoices/{invoice}/edit', [InvoiceController::class, 'edit'])->name('billing.invoices.edit');
+        Route::put('/invoices/{invoice}', [InvoiceController::class, 'update'])->name('billing.invoices.update');
+    });
+
+    Route::post('/invoices/{invoice}/issue', [InvoiceController::class, 'issue'])
+        ->middleware('permission:billing.invoices.issue')
+        ->name('billing.invoices.issue');
+
+    Route::post('/invoices/{invoice}/void', [InvoiceController::class, 'void'])
+        ->middleware('permission:billing.invoices.void')
+        ->name('billing.invoices.void');
+
+    // المدفوعات والتوزيع (M5) — لا مسارات حذف؛ العكس عبر عملية موثقة
+    Route::get('/payments', [PaymentController::class, 'index'])
+        ->middleware('permission:billing.payments.view')
+        ->name('billing.payments.index');
+
+    Route::get('/payments/create', [PaymentController::class, 'create'])
+        ->middleware('permission:billing.payments.record')
+        ->name('billing.payments.create');
+
+    Route::post('/payments', [PaymentController::class, 'store'])
+        ->middleware('permission:billing.payments.record')
+        ->name('billing.payments.store');
+
+    Route::get('/payments/{payment}', [PaymentController::class, 'show'])
+        ->middleware('permission:billing.payments.view')
+        ->name('billing.payments.show');
+
+    Route::middleware('permission:billing.payments.confirm')->group(function (): void {
+        Route::post('/payments/{payment}/confirm', [PaymentController::class, 'confirm'])->name('billing.payments.confirm');
+        Route::post('/payments/{payment}/fail', [PaymentController::class, 'fail'])->name('billing.payments.fail');
+    });
+
+    Route::post('/payments/{payment}/allocate', [PaymentController::class, 'allocate'])
+        ->middleware('permission:billing.payments.allocate')
+        ->name('billing.payments.allocate');
+
+    Route::post('/payments/{payment}/reverse', [PaymentController::class, 'reverse'])
+        ->middleware('permission:billing.payments.reverse')
+        ->name('billing.payments.reverse');
+
+    // التقارير المالية (M5) — التحصيل والإيرادات والمستحقات
+    Route::get('/billing/reports', [BillingReportController::class, 'index'])
+        ->middleware('permission:billing.reports.view')
+        ->name('billing.reports.index');
 });

@@ -21,6 +21,8 @@ class SettingsSeeder extends Seeder
         'expiry_alert_days' => [30, 14, 7, 1],
         'api_rate_limit_per_min' => 60,
         'clock_skew_sec' => 300,
+        // عملة الفوترة الافتراضية (M5) — قابلة للضبط دون تعديل كود
+        'billing_default_currency' => 'SAR',
     ];
 
     public function run(): void

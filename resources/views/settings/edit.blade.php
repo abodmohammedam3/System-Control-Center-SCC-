@@ -20,6 +20,9 @@
                                 @if (($definition['type'] ?? 'integer') === 'array')
                                     <input type="text" name="settings[{{ $key }}]" value="{{ old('settings.'.$key, implode(',', (array) ($values[$key] ?? []))) }}" class="form-control @error('settings.'.$key) is-invalid @enderror">
                                     <div class="form-text">قيم مفصولة بفواصل، مثل: 30,14,7,1</div>
+                                @elseif (($definition['type'] ?? 'integer') === 'string')
+                                    <input type="text" name="settings[{{ $key }}]" value="{{ old('settings.'.$key, $values[$key] ?? '') }}" maxlength="{{ $definition['max'] ?? null }}" class="form-control @error('settings.'.$key) is-invalid @enderror">
+                                    <div class="form-text">نص حر @if (isset($definition['max']))— الحد الأقصى {{ $definition['max'] }} حرفاً@endif</div>
                                 @else
                                     <input type="number" name="settings[{{ $key }}]" value="{{ old('settings.'.$key, $values[$key]) }}" min="{{ $definition['min'] }}" max="{{ $definition['max'] }}" class="form-control @error('settings.'.$key) is-invalid @enderror">
                                     <div class="form-text">النطاق: {{ $definition['min'] }} – {{ $definition['max'] }}</div>

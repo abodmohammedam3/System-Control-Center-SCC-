@@ -2,6 +2,7 @@
 
 namespace App\Modules\Customers\Models;
 
+use App\Modules\Billing\Models\Invoice;
 use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -57,6 +58,16 @@ class Customer extends Model
     public function contacts(): HasMany
     {
         return $this->hasMany(CustomerContact::class);
+    }
+
+    /**
+     * فواتير العميل — الوحدة المالية M5 (خطة التنفيذ §4.2: صفحة العميل تعرض فواتيره ومدفوعاته).
+     *
+     * @return HasMany<Invoice, $this>
+     */
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
     }
 
     protected static function newFactory(): Factory

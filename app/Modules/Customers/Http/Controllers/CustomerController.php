@@ -59,8 +59,27 @@ final class CustomerController
     {
         $customer->load('contacts');
 
+        // الملخص المالي لصفحة العميل (خطة التنفيذ §4.2) — بياناته للمرخّصين فقط،
+        // والفرض الخادمي عبر وسيط الصلاحيات على مسارات billing نفسها
+        $billingSummary = null;
+
+        if (auth()->user()?->can('billing.invoices.view')) {
+            $invoices = $customer->invoices()->latest('created_at')->limit(5)->get();
+            $aggregates = $customer->invoices()
+                ->selectRaw('currency, COUNT(*) as invoices_count, SUM(total) as billed, SUM(paid_amount) as collected, SUM(total - paid_amount) as outstanding')
+                ->whereIn('status', ['issued', 'partially_paid', 'paid'])
+                ->groupBy('currency')
+                ->get();
+
+            $billingSummary = [
+                'invoices' => $invoices,
+                'aggregates' => $aggregates,
+            ];
+        }
+
         return view('customers.show', [
             'customer' => $customer,
+            'billingSummary' => $billingSummary,
         ]);
     }
 

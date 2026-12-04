@@ -216,7 +216,47 @@
     </div>
     @endcan
 
-    {{-- أقسام لاحقة (M3+) --}}
+    {{-- الملخص المالي (M5) — للمرخّصين فقط، والبيانات نفسها لا تُرسل إلا بعد فحص الصلاحية في المتحكم --}}
+    @if ($billingSummary !== null)
+        <div class="card shadow-sm mt-3">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">{{ __('billing.invoice_title') }} — {{ __('billing.payment_title') }}</span>
+                @can('billing.invoices.create')
+                    <a href="{{ route('billing.invoices.create', ['customer_id' => $customer->id]) }}" class="btn btn-sm btn-outline-primary">{{ __('billing.create_invoice') }}</a>
+                @endcan
+            </div>
+            <div class="card-body">
+                @forelse ($billingSummary['aggregates'] as $aggregate)
+                    <div class="d-flex gap-3 flex-wrap mb-2 small">
+                        <span class="badge bg-secondary">{{ $aggregate->currency }}</span>
+                        <span>{{ __('billing.billed') }}: <strong>{{ number_format((float) $aggregate->billed, 2) }}</strong></span>
+                        <span>{{ __('billing.collected') }}: <strong class="text-success">{{ number_format((float) $aggregate->collected, 2) }}</strong></span>
+                        <span>{{ __('billing.outstanding') }}: <strong class="text-danger">{{ number_format((float) $aggregate->outstanding, 2) }}</strong></span>
+                    </div>
+                @empty
+                    <div class="text-muted small mb-2">لا فواتير صادرة بعد.</div>
+                @endforelse
+
+                @if ($billingSummary['invoices']->isNotEmpty())
+                    <table class="table table-sm align-middle mb-0">
+                        <thead><tr><th>{{ __('billing.invoice_number') }}</th><th>{{ __('billing.invoice_status') }}</th><th>{{ __('billing.invoice_total') }}</th><th>{{ __('billing.paid_amount') }}</th></tr></thead>
+                        <tbody>
+                            @foreach ($billingSummary['invoices'] as $invoice)
+                                <tr>
+                                    <td><a href="{{ route('billing.invoices.show', $invoice) }}">{{ $invoice->number }}</a></td>
+                                    <td><span class="badge badge-status-{{ $invoice->status }}">{{ __('billing.invoice_'.$invoice->status) }}</span></td>
+                                    <td class="small">{{ number_format((float) $invoice->total, 2) }} {{ $invoice->currency }}</td>
+                                    <td class="small">{{ number_format((float) $invoice->paid_amount, 2) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+            </div>
+        </div>
+    @endif
+
+    {{-- أقسام لاحقة (M7+) --}}
     <div class="alert alert-light border mt-3 text-muted small mb-0">
         {{ __('customers.future_sections') }}
     </div>

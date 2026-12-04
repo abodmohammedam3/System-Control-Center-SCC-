@@ -31,6 +31,8 @@ return [
             'expiry_alert_days' => ['type' => 'array'],
             'api_rate_limit_per_min' => ['type' => 'integer', 'min' => 1, 'max' => 10000],
             'clock_skew_sec' => ['type' => 'integer', 'min' => 30, 'max' => 3600],
+            // عملة الفوترة الافتراضية للفواتير والمدفوعات الجديدة (M5، ADR-020)
+            'billing_default_currency' => ['type' => 'string', 'max' => 3],
         ],
     ],
 

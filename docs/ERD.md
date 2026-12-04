@@ -1,6 +1,6 @@
 # SCC — نموذج البيانات (ERD)
 
-> **الحالة في M3:** جداول الهوية والتدقيق والإعدادات (M1)، العملاء والمنتجات والمكونات والميزات (M2)، والتثبيتات والاعتمادات وعمليات النشر (M3) منشأة فعليًا وتحت اختبارات. الجداول الوظيفية الأخرى لا تُنشأ إلا في مراحلها (ممنوع صراحة — خطة التنفيذ §14)، ويُحدَّث هذا الملف مع كل دفعة migrations.
+> **الحالة في M5:** جداول الهوية والتدقيق والإعدادات (M1)، العملاء والمنتجات والمكونات والميزات (M2)، التثبيتات والاعتمادات وعمليات النشر (M3)، التراخيص والاشتراكات والميزات (M4)، والوحدة المالية (M5) منشأة فعليًا وتحت اختبارات. الجداول الوظيفية الأخرى لا تُنشأ إلا في مراحلها (ممنوع صراحة — خطة التنفيذ §14)، ويُحدَّث هذا الملف مع كل دفعة migrations.
 
 ## 0. الجداول المنشأة فعليًا (M1)
 
@@ -98,6 +98,33 @@
 ### مؤجل من نطاق M4 (SCC-ADR-019)
 - جداول المالية والأجهزة (`service_plans`, `invoices`, `payments`, `devices`, ...) تُنشأ في مراحلها وفق §14.
 
+## 0.م5 الجداول المنشأة فعليًا في M5 (SCC-ADR-020)
+
+### service_plans
+خطط الخدمة والأسعار — `code` (فريد، ثابت بعد الإنشاء)، `name`، `product_id` اختياري (FK restrict)، `unit_price` DECIMAL(15,2)، `currency` (افتراضي إعداد `billing_default_currency`)، `billing_period` (one_time/monthly/quarterly/semiannual/annual)، `status` (draft/active/retired — آلة المنتجات عبر Actions، retired نهائي). تعديل السعر لا يمس البنود الصادرة (لقطة سعرية في البند).
+
+### invoice_sequences
+عدّاد الترقيم السنوي — `scope` + `year` فريدان مع `next_number`. توليد `INV-{year}-{seq}` عبر InvoiceNumberService داخل معاملة مع lockForUpdate؛ القيد الفريد ضمان السلامة مستقلاً عن المحرك.
+
+### invoices
+الفاتورة — `number` (فريد)، `customer_id` (FK restrict)، `subscription_id` اختياري (شرط: العميل عبر التثبيت)، `status` (draft/issued/partially_paid/paid/void عبر Actions فقط)، `currency`، `issued_at/issued_by`، `due_date`، `subtotal/tax_total/total/paid_amount` DECIMAL(15,2)، `voided_at/void_reason`. **overdue مشتقة وليست حالة** (استحقاق فات + رصيد موجب، فهرس status+due_date). الانحدار paid→partially_paid/issued فقط عبر عكس دفعة موثق (SCC-ADR-020-4).
+
+### invoice_items
+بند الفاتورة — لقطة سعرية خادمية: `quantity` DECIMAL(12,2)، `unit_price` DECIMAL(15,2)، `discount` (مبلغ ≤ السطر)، `tax_rate` (0–100 يدوي)، `line_total` محسوب بـ MoneyMath (bcmath، half-up للبند) — لا يُقبل من العميل إطلاقاً. `service_plan_id` اختياري كمرجع الخطة.
+
+### payments
+الدفعة — `customer_id`، `status` (pending/confirmed/failed/reversed عبر Actions فقط)، `amount` DECIMAL(15,2)، `currency`، `method` (cash/bank_transfer/cheque/card/other)، `external_ref` **فريد** (منع تكرار الدفع §4.6-4)، أعمدة الانتقالات (confirmed/failed/reversed + الأسباب والمستخدمون). لا حذف لدفعة مؤكدة — العكس موثق فقط.
+
+### payment_allocations
+توزيع الدفعات على الفواتير — `payment_id`، `invoice_id`، `amount` DECIMAL(15,2)، `allocated_by`. القيود في الخدمة تحت قفل صفّي: الدفعة confirmed فقط، الفاتورة issued/partially_paid فقط، تطابق العملة، المبلغ ≤ المتاح و≤ الرصيد. عند العكس تبقى الصفوف وثيقة ويحال أثرها (allocation_neutralized) ويعاد حساب الأرصدة.
+
+### financial_events — Append-only
+السجل المالي المفصل — `entity_type` (service_plan/invoice/payment/payment_allocation)، `entity_id`، `type` (plan_*/invoice_*/payment_*/allocation_* بما فيها الرفوض)، `actor_id` (foreignId→users)، `payload` JSON، `occurred_at`. بلا updated_at وبلا مسارات تعديل؛ أحداث الرفض تُكتب خارج معاملة العملية الرافضة (SCC-ADR-019-10).
+
+### مؤجل من نطاق M5 (SCC-ADR-020)
+- `credit_notes/refunds` و`currencies` و`exchange_rates` — «عند اعتمادها» في §5.5؛ العكس عبر reversed يغطي v1، والعملة عمود نصي بلا تحويل.
+- تصدير/طباعة الفواتير PDF — عرض لاحق دون مساس النموذج.
+
 ## 1. مخزون الكيانات حسب المجال (خطة التنفيذ §5)
 
 | المجال | الجداول |
@@ -106,7 +133,7 @@
 | العملاء والمنتجات (M2) | `customers`, `customer_contacts`, `customer_users`, `products`, `product_components`, `product_features`, `releases` |
 | التثبيتات والنشر (M3) | `installations`, `installation_credentials`, `deployments`, `deployment_release_history` |
 | الترخيص والاشتراك (M4) — **منشأة فعلياً** | `signing_keys`, `licenses`, `license_events`, `subscriptions`, `subscription_events`, `installation_features` |
-| المالية (M5) | `service_plans`, `invoices`, `invoice_items`, `payments`, `payment_allocations`, `credit_notes/refunds`, `currencies`, `exchange_rates`, `financial_events` |
+| المالية (M5) — **منشأة فعلياً** | `service_plans`, `invoice_sequences`, `invoices`, `invoice_items`, `payments`, `payment_allocations`, `financial_events` — المؤجلة: `credit_notes/refunds`, `currencies`, `exchange_rates` |
 | الأجهزة والمراقبة (M6/M7/M10) | `devices`, `heartbeats`, `connection_status_history`, `alerts` |
 | الدعم والتحديث (M8/M9) | `support_sessions`, `support_authorizations`, `support_approval_tokens`, `support_events`, `connector_commands`, `update_approvals`, `update_reports` |
 | التدقيق والإعدادات (M1+) | `audit_logs`, `settings`, `api_nonces`, `idempotency_records` |

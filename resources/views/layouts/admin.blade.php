@@ -29,6 +29,15 @@
         .badge-status-grace { background-color: #fd7e14; }
         .badge-status-cancelled { background-color: #dc3545; }
         .badge-status-pending_renewal { background-color: #0dcaf0; color: #212529; }
+        // شارات M5 — الفواتير والمدفوعات
+        .badge-status-issued { background-color: #0d6efd; }
+        .badge-status-partially_paid { background-color: #fd7e14; }
+        .badge-status-paid { background-color: #198754; }
+        .badge-status-void { background-color: #343a40; }
+        .badge-status-pending { background-color: #ffc107; color: #212529; }
+        .badge-status-confirmed { background-color: #198754; }
+        .badge-status-failed { background-color: #dc3545; }
+        .badge-status-reversed { background-color: #343a40; }
         code.small-code { font-size: .8em; word-break: break-all; }
     </style>
 </head>
@@ -55,6 +64,12 @@
             @can('subscriptions.view')
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('subscriptions.*') ? 'active' : '' }}" href="{{ route('subscriptions.index') }}">{{ __('licensing.nav.subscriptions') }}</a></li>
             @endcan
+            @canany(['billing.plans.view', 'billing.invoices.view', 'billing.payments.view', 'billing.reports.view'])
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('billing.plans.*') ? 'active' : '' }}" href="{{ route('billing.plans.index') }}">{{ __('billing.nav.plans') }}</a></li>
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('billing.invoices.*') ? 'active' : '' }}" href="{{ route('billing.invoices.index') }}">{{ __('billing.nav.invoices') }}</a></li>
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('billing.payments.*') ? 'active' : '' }}" href="{{ route('billing.payments.index') }}">{{ __('billing.nav.payments') }}</a></li>
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('billing.reports.*') ? 'active' : '' }}" href="{{ route('billing.reports.index') }}">{{ __('billing.nav.reports') }}</a></li>
+            @endcanany
             @can('users.view')
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}" href="{{ route('users.index') }}">{{ __('iam.nav.users') }}</a></li>
             @endcan

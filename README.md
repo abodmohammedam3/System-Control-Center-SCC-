@@ -13,7 +13,7 @@ SCC مستقل عن أنظمة العملاء — الاتصال دائمًا Ou
 | M2 | Customers / Products / Components / Features | تمت — بانتظار موافقة الرفع |
 | M3 | Installations / Deployments / Credentials | تمت — بانتظار موافقة الرفع |
 | M4 | Licensing / Subscriptions / Features (توقيع Ed25519، تحقق محلي، سماح 7 أيام، تجاوزات الميزات) | تمت — بانتظار موافقة الرفع |
-| M5 | Billing / Invoices / Payments | لم تبدأ |
+| M5 | Billing / Invoices / Payments (خطط وأسعار، فواتير ببنودها، توزيع الدفعات، العكس الموثق، تقارير التحصيل) | تمت — بانتظار موافقة الرفع |
 | M6 | Connector API / Signature / Heartbeat | لم تبدأ |
 | M7 | Device Management | لم تبدأ |
 | M8 | Remote Support / Approval | لم تبدأ |

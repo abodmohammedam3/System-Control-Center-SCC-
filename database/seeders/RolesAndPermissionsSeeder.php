@@ -66,6 +66,25 @@ class RolesAndPermissionsSeeder extends Seeder
         ['name' => 'subscriptions.manage', 'title' => 'إنشاء/تجديد/إلغاء اشتراك', 'module' => 'subscriptions'],
         // صلاحيات M4 — تجاوزات ميزات التثبيت (FR-FEAT-002)
         ['name' => 'installations.features', 'title' => 'تجاوز ميزات التثبيت (تفعيل/تعطيل/مسح)', 'module' => 'installations'],
+        // صلاحيات M5 — خطط الخدمة والأسعار (خطة التنفيذ §4.6)
+        ['name' => 'billing.plans.view', 'title' => 'عرض خطط الخدمة والأسعار', 'module' => 'billing'],
+        ['name' => 'billing.plans.create', 'title' => 'إنشاء خطة خدمة', 'module' => 'billing'],
+        ['name' => 'billing.plans.update', 'title' => 'تعديل خطة خدمة', 'module' => 'billing'],
+        ['name' => 'billing.plans.archive', 'title' => 'تغيير حالة خطة الخدمة (تفعيل/تقاعد)', 'module' => 'billing'],
+        // صلاحيات M5 — الفواتير
+        ['name' => 'billing.invoices.view', 'title' => 'عرض الفواتير', 'module' => 'billing'],
+        ['name' => 'billing.invoices.create', 'title' => 'إنشاء فاتورة ببنودها', 'module' => 'billing'],
+        ['name' => 'billing.invoices.update', 'title' => 'تعديل فاتورة مسودة', 'module' => 'billing'],
+        ['name' => 'billing.invoices.issue', 'title' => 'صرف فاتورة', 'module' => 'billing'],
+        ['name' => 'billing.invoices.void', 'title' => 'إلغاء فاتورة بضوابط', 'module' => 'billing'],
+        // صلاحيات M5 — المدفوعات والتوزيع
+        ['name' => 'billing.payments.view', 'title' => 'عرض المدفوعات وتوزيعها', 'module' => 'billing'],
+        ['name' => 'billing.payments.record', 'title' => 'تسجيل دفعة', 'module' => 'billing'],
+        ['name' => 'billing.payments.confirm', 'title' => 'تأكيد/رفض دفعة', 'module' => 'billing'],
+        ['name' => 'billing.payments.allocate', 'title' => 'توزيع دفعة على الفواتير', 'module' => 'billing'],
+        ['name' => 'billing.payments.reverse', 'title' => 'عكس دفعة مؤكدة موثقاً', 'module' => 'billing'],
+        // صلاحيات M5 — التقارير المالية
+        ['name' => 'billing.reports.view', 'title' => 'عرض تقارير التحصيل والإيرادات', 'module' => 'billing'],
     ];
 
     /**
@@ -79,7 +98,7 @@ class RolesAndPermissionsSeeder extends Seeder
         ],
         'operations_manager' => [
             'title' => 'مدير العمليات',
-            'description' => 'العملاء والمنتجات والتثبيتات والتراخيص والمراقبة والأجهزة والإصدارات — دون إدارة المستخدمين والإعدادات الحرجة.',
+            'description' => 'العملاء والمنتجات والتثبيتات والتراخيص والمراقبة والأجهزة والإصدارات — دون إدارة المستخدمين والإعدادات الحرجة. قراءة مالية فقط.',
             'permissions' => ['users.view', 'roles.view', 'audit.view',
                 'customers.view', 'customers.create', 'customers.update', 'customers.archive',
                 'products.view', 'products.create', 'products.update', 'products.archive',
@@ -91,6 +110,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 'licenses.view', 'licenses.issue', 'licenses.manage',
                 'subscriptions.view', 'subscriptions.manage',
                 'installations.features',
+                // قراءة مالية فقط وفق §9.2 — الإدارة للمسؤول المالي (ADR-020)
+                'billing.plans.view', 'billing.invoices.view', 'billing.payments.view', 'billing.reports.view',
             ],
         ],
         'support_agent' => [
@@ -107,6 +128,12 @@ class RolesAndPermissionsSeeder extends Seeder
             'description' => 'الاشتراكات والفواتير والمدفوعات والتقارير المالية، وعرض التراخيص.',
             'permissions' => ['audit.view', 'customers.view', 'installations.view',
                 'licenses.view', 'subscriptions.view', 'subscriptions.manage',
+                'billing.plans.view', 'billing.plans.create', 'billing.plans.update', 'billing.plans.archive',
+                'billing.invoices.view', 'billing.invoices.create', 'billing.invoices.update',
+                'billing.invoices.issue', 'billing.invoices.void',
+                'billing.payments.view', 'billing.payments.record', 'billing.payments.confirm',
+                'billing.payments.allocate', 'billing.payments.reverse',
+                'billing.reports.view',
             ],
         ],
         'auditor' => [
@@ -116,6 +143,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 'customers.view', 'products.view', 'components.view', 'features.view',
                 'installations.view', 'credentials.view', 'deployments.view',
                 'licenses.view', 'subscriptions.view',
+                'billing.plans.view', 'billing.invoices.view', 'billing.payments.view', 'billing.reports.view',
             ],
         ],
     ];

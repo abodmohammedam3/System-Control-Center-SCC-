@@ -10,6 +10,7 @@ return [
     'must_be_array' => 'القيمة يجب أن تكون قائمة: :key',
     'must_be_numeric_array' => 'القائمة يجب أن تحتوي أرقاماً فقط: :key',
     'out_of_range' => 'القيمة خارج النطاق المسموح (:min – :max): :key',
+    'string_too_long' => 'النص يتجاوز الحد الأقصى (:max): :key',
     'keys' => [
         'heartbeat_interval_sec' => 'فاصل نبضة القلب (ثانية)',
         'offline_after_missed' => 'عدد الفواصل قبل اعتبار النظام Offline',
@@ -20,6 +21,7 @@ return [
         'expiry_alert_days' => 'أيام التنبيه قبل انتهاء التراخيص',
         'api_rate_limit_per_min' => 'حد معدل الطلبات لكل دقيقة',
         'clock_skew_sec' => 'فارق الساعة المسموح (ثانية)',
+        'billing_default_currency' => 'عملة الفوترة الافتراضية',
     ],
     'note' => 'الأوقات تُخزَّن UTC. القيم الافتراضية وفق القسم 11 من مواصفات البناء.',
 ];

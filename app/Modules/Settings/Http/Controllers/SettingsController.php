@@ -48,6 +48,20 @@ final class SettingsController
 
     private function validateValue(string $key, mixed $value, array $definition): mixed
     {
+        // نص حر مع حد أقصى للطول (مثل: billing_default_currency) — M5
+        if (($definition['type'] ?? 'integer') === 'string') {
+            $stringValue = trim((string) $value);
+            $max = $definition['max'] ?? null;
+
+            if ($max !== null && mb_strlen($stringValue) > (int) $max) {
+                throw ValidationException::withMessages([
+                    "settings.{$key}" => __('settings.string_too_long', ['key' => $key, 'max' => $max]),
+                ]);
+            }
+
+            return $stringValue;
+        }
+
         if (($definition['type'] ?? 'integer') === 'array') {
             $items = $value;
 
