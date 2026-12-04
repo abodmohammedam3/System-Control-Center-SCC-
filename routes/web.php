@@ -77,9 +77,12 @@ Route::post('/logout', [LoginController::class, 'destroy'])
 // مسارات 2FA داخل الجلسة (مستثناة من وسيط iam.session)
 Route::middleware('auth')->group(function (): void {
     Route::get('/2fa/challenge', [TwoFactorController::class, 'challenge'])->name('2fa.challenge');
-    Route::post('/2fa/verify', [TwoFactorController::class, 'verify'])->name('2fa.verify');
+    // حد محاولات 5/دقيقة (M12): TOTP 6 خانات بلا حد يُكسر بالقوة الغاشمة
+    Route::post('/2fa/verify', [TwoFactorController::class, 'verify'])
+        ->middleware('throttle:2fa')->name('2fa.verify');
     Route::get('/2fa/setup', [TwoFactorController::class, 'setup'])->name('2fa.setup');
-    Route::post('/2fa/confirm', [TwoFactorController::class, 'confirm'])->name('2fa.confirm');
+    Route::post('/2fa/confirm', [TwoFactorController::class, 'confirm'])
+        ->middleware('throttle:2fa')->name('2fa.confirm');
     Route::get('/2fa/codes', [TwoFactorController::class, 'codes'])->name('2fa.codes');
 });
 

@@ -116,6 +116,12 @@ return new class extends Migration
         Schema::dropIfExists('api_nonces');
         Schema::dropIfExists('connection_status_history');
         Schema::dropIfExists('heartbeats');
+
+        // SQLite يرفض إسقاط عمود مفهرس — الفهرس أولاً (نمط ADR-005، إصلاح M12)
+        Schema::table('installations', function (Blueprint $table) {
+            $table->dropIndex(['connection_status']);
+        });
+
         Schema::table('installations', function (Blueprint $table) {
             $table->dropColumn([
                 'connection_status',

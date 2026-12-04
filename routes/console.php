@@ -67,6 +67,18 @@ Schedule::call(fn (): int => app(ExpireUpdateApprovalsAction::class)())
     ->name('updates.approval-expiry')
     ->withoutOverlapping();
 
+// نسخة احتياطية يومية لقاعدة SCC (M12 — خطة التنفيذ §11 Backup و§M12):
+// نسخة منطقية كاملة مع manifest وسياسة احتفاظ — RUNBOOK §8 يوثق الاستعادة
+// والفصل عن الخادم الأساسي واختبار الاستعادة الدوري.
+Schedule::command('scc:backup')
+    ->dailyAt('01:30')
+    ->name('scc.backup')
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->onFailure(function (): void {
+        logger()->error('SCC daily backup failed — check scc:backup output and disk availability.');
+    });
+
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
