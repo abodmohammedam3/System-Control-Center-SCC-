@@ -1,0 +1,17 @@
+#!/usr/bin/env php
+<?php
+
+// Demo Target App — أداة artisan مصغرة لتشغيل أوامر تجربة قناة SCC Connector.
+
+use Illuminate\Contracts\Console\Kernel;
+use Symfony\Component\Console\Input\ArgvInput;
+
+define('LARAVEL_START', microtime(true));
+
+require __DIR__.'/vendor/autoload.php';
+
+$app = require __DIR__.'/bootstrap/app.php';
+
+$status = $app->handleCommand(new ArgvInput);
+
+exit($status);

@@ -69,6 +69,37 @@ final class AuditLogger
     }
 
     /**
+     * تسجيل أحداث Connector — الممثل نوعه connector (§5): الهوية النظامية للتثبيت
+     * تُحمل عبر entity (Installation + ULID) والسياق، بينما actor_id يبقى null
+     * لأن العمود عددي لمستخدمي SCC. لا تمر عبر هنا أسرار ولا رموز كاملة.
+     */
+    public static function logConnector(
+        string $action,
+        string $entityType,
+        string $entityId,
+        ?array $oldValues = null,
+        ?array $newValues = null,
+        ?array $context = null,
+    ): AuditLog {
+        return DB::transaction(function () use ($action, $entityType, $entityId, $oldValues, $newValues, $context): AuditLog {
+            return AuditLog::query()->create([
+                'occurred_at' => now(),
+                'actor_type' => 'connector',
+                'actor_id' => null,
+                'support_session_id' => null,
+                'action' => $action,
+                'entity_type' => $entityType,
+                'entity_id' => $entityId,
+                'old_values' => self::redact($oldValues),
+                'new_values' => self::redact($newValues),
+                'context' => self::redact($context),
+                'ip' => request()?->ip(),
+                'user_agent' => null,
+            ]);
+        });
+    }
+
+    /**
      * تنقيح متكرر: أي مفتاح حساس يستبدل قيمته بـ [REDACTED] على أي عمق.
      */
     public static function redact(?array $values): ?array

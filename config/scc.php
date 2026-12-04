@@ -33,6 +33,9 @@ return [
             'clock_skew_sec' => ['type' => 'integer', 'min' => 30, 'max' => 3600],
             // عملة الفوترة الافتراضية للفواتير والمدفوعات الجديدة (M5، ADR-020)
             'billing_default_currency' => ['type' => 'string', 'max' => 3],
+            // قناة Connector (M6): احتفاظ heartbeats ومهلة انتظار نتيجة الأمر
+            'heartbeats_retention_days' => ['type' => 'integer', 'min' => 30, 'max' => 730],
+            'connector_command_ttl_hours' => ['type' => 'integer', 'min' => 1, 'max' => 720],
         ],
     ],
 

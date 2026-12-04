@@ -14,10 +14,12 @@ use App\Modules\IAM\Http\Controllers\RoleController;
 use App\Modules\IAM\Http\Controllers\TwoFactorController;
 use App\Modules\IAM\Http\Controllers\UserController;
 use App\Modules\Installations\Http\Controllers\DeploymentController;
+use App\Modules\Installations\Http\Controllers\InstallationCommandController;
 use App\Modules\Installations\Http\Controllers\InstallationController;
 use App\Modules\Installations\Http\Controllers\InstallationCredentialController;
 use App\Modules\Licensing\Http\Controllers\LicenseController;
 use App\Modules\Licensing\Http\Controllers\LicenseLifecycleController;
+use App\Modules\Monitoring\Http\Controllers\MonitoringController;
 use App\Modules\Products\Http\Controllers\ProductComponentController;
 use App\Modules\Products\Http\Controllers\ProductController;
 use App\Modules\Products\Http\Controllers\ProductFeatureController;
@@ -222,6 +224,24 @@ Route::middleware(['auth', 'user.active', 'iam.session'])->group(function (): vo
     Route::patch('/installations/{installation}/status', [InstallationController::class, 'setStatus'])
         ->middleware('permission:installations.archive')
         ->name('installations.status');
+
+    // أوامر Connector من الإدارة (M6) — القائمة البيضاء المغلقة عبر Action فقط
+    Route::get('/installations/{installation}/commands', [InstallationCommandController::class, 'index'])
+        ->middleware('permission:commands.view')
+        ->name('installations.commands.index');
+
+    Route::post('/installations/{installation}/commands', [InstallationCommandController::class, 'store'])
+        ->middleware('permission:commands.create')
+        ->name('installations.commands.store');
+
+    // المراقبة (M6) — حالة الاتصال وسجل النبضات والتحوّلات
+    Route::get('/monitoring', [MonitoringController::class, 'index'])
+        ->middleware('permission:monitoring.view')
+        ->name('monitoring.index');
+
+    Route::get('/monitoring/{installation}', [MonitoringController::class, 'show'])
+        ->middleware('permission:monitoring.view')
+        ->name('monitoring.show');
 
     // اعتمادات التثبيت (M3) — السر يعرض مرة واحدة عند الإنشاء/التدوير فقط
     Route::get('/installations/{installation}/credentials/create', [InstallationCredentialController::class, 'create'])

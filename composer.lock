@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "cda2add6397422fb1a2eb5b9207f1575",
+    "content-hash": "7f4f3ff3bab718619f5faa58dbcdf6f9",
     "packages": [
         {
             "name": "brick/math",
@@ -7581,6 +7581,50 @@
             "published-time": "2026-11-19T12:17:59+00:00"
         },
         {
+            "name": "scc/scc-connector-laravel",
+            "version": "dev-develop",
+            "dist": {
+                "type": "path",
+                "url": "packages/scc-connector-laravel",
+                "reference": "9d398bc1a73318f529fc2094b2fd98ca5bcb9bec"
+            },
+            "require": {
+                "ext-gmp": "*",
+                "ext-json": "*",
+                "illuminate/contracts": "^11.0|^12.0|^13.0",
+                "illuminate/http": "^11.0|^12.0|^13.0",
+                "illuminate/support": "^11.0|^12.0|^13.0",
+                "php": "^8.3"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Scc\\Connector\\SccConnectorServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Scc\\Connector\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "SCC Connector — حزمة Laravel تربط نظام عميل بمركز System Control Center عبر قناة موقعة HMAC (بروتوكول /api/connector/v1).",
+            "keywords": [
+                "connector",
+                "heartbeat",
+                "license",
+                "scc"
+            ],
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "sebastian/cli-parser",
             "version": "4.2.1",
             "source": {
@@ -8633,7 +8677,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "scc/scc-connector-laravel": 20
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {

@@ -23,6 +23,9 @@ class SettingsSeeder extends Seeder
         'clock_skew_sec' => 300,
         // عملة الفوترة الافتراضية (M5) — قابلة للضبط دون تعديل كود
         'billing_default_currency' => 'SAR',
+        // قناة Connector (M6) — سياسة الاحتفاظ ومهلة الأوامر (خطة التنفيذ §4.10/§11)
+        'heartbeats_retention_days' => 90,
+        'connector_command_ttl_hours' => 168,
     ];
 
     public function run(): void

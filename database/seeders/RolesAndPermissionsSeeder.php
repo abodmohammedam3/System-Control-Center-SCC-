@@ -85,6 +85,10 @@ class RolesAndPermissionsSeeder extends Seeder
         ['name' => 'billing.payments.reverse', 'title' => 'عكس دفعة مؤكدة موثقاً', 'module' => 'billing'],
         // صلاحيات M5 — التقارير المالية
         ['name' => 'billing.reports.view', 'title' => 'عرض تقارير التحصيل والإيرادات', 'module' => 'billing'],
+        // صلاحيات M6 — المراقبة والأوامر (خطة التنفيذ §8-M6)
+        ['name' => 'monitoring.view', 'title' => 'عرض حالة الاتصال وسجل Heartbeats والتنبيهات', 'module' => 'monitoring'],
+        ['name' => 'commands.view', 'title' => 'عرض أوامر Connector وسجلها', 'module' => 'connector'],
+        ['name' => 'commands.create', 'title' => 'طلب أمر Connector من القائمة البيضاء', 'module' => 'connector'],
     ];
 
     /**
@@ -112,6 +116,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 'installations.features',
                 // قراءة مالية فقط وفق §9.2 — الإدارة للمسؤول المالي (ADR-020)
                 'billing.plans.view', 'billing.invoices.view', 'billing.payments.view', 'billing.reports.view',
+                // M6: المراقبة والأوامر — مدير العمليات يشغّل قناة الأوامر (§9.2)
+                'monitoring.view', 'commands.view', 'commands.create',
             ],
         ],
         'support_agent' => [
@@ -121,6 +127,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 'customers.view', 'products.view', 'components.view', 'features.view',
                 'installations.view', 'credentials.view', 'deployments.view',
                 'licenses.view', 'subscriptions.view',
+                // M6: الدعم يعرض حالات الاتصال (§9.2: عرض الأنظمة والحالات)
+                'monitoring.view', 'commands.view',
             ],
         ],
         'finance_officer' => [
@@ -144,6 +152,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 'installations.view', 'credentials.view', 'deployments.view',
                 'licenses.view', 'subscriptions.view',
                 'billing.plans.view', 'billing.invoices.view', 'billing.payments.view', 'billing.reports.view',
+                // M6: قراءة المراقبة والأوامر دون إنشاء
+                'monitoring.view', 'commands.view',
             ],
         ],
     ];

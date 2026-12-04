@@ -66,5 +66,5 @@ return [
     'type_commercial' => 'Commercial',
     'type_other' => 'Other',
 
-    'future_sections' => 'Installations, subscriptions, invoices and devices will appear here from milestone M3 onwards per the implementation plan.',
+    'future_sections' => 'Devices and support sessions will appear here from their milestones per the implementation plan.',
 ];

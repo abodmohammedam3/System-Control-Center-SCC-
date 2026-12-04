@@ -2,7 +2,11 @@
 
 namespace App\Modules\Installations\Models;
 
+use App\Connector\Models\ConnectorCommand;
 use App\Modules\Customers\Models\Customer;
+use App\Modules\Licensing\Models\License;
+use App\Modules\Monitoring\Models\ConnectionStatusHistory;
+use App\Modules\Monitoring\Models\Heartbeat;
 use App\Modules\Products\Models\Product;
 use App\Modules\Products\Models\ProductComponent;
 use Database\Factories\InstallationFactory;
@@ -12,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -38,6 +43,13 @@ use Illuminate\Support\Carbon;
  * @property string|null $maintenance_reason
  * @property int $heartbeat_interval_sec
  * @property int $offline_after_missed
+ * @property string $connection_status
+ * @property Carbon|null $last_heartbeat_at
+ * @property string|null $last_seen_ip
+ * @property string|null $connector_version
+ * @property array|null $connector_components
+ * @property array|null $environment_meta
+ * @property Carbon|null $handshake_at
  */
 class Installation extends Model
 {
@@ -70,6 +82,20 @@ class Installation extends Model
         'heartbeat_interval_sec',
         'offline_after_missed',
         'notes',
+    ];
+
+    /** حالة الاتصال المشتقة (مواصفات البناء §6.5). */
+    public const CONNECTION_STATUSES = ['never_connected', 'online', 'offline'];
+
+    protected $casts = [
+        'connector_components' => 'array',
+        'environment_meta' => 'array',
+        'last_heartbeat_at' => 'datetime',
+        'handshake_at' => 'datetime',
+        'activated_at' => 'datetime',
+        'suspended_at' => 'datetime',
+        'maintenance_started_at' => 'datetime',
+        'maintenance_until' => 'datetime',
     ];
 
     /**
@@ -117,5 +143,53 @@ class Installation extends Model
     protected static function newFactory(): Factory
     {
         return InstallationFactory::new();
+    }
+
+    /**
+     * سجل Heartbeats الواردة (M6).
+     *
+     * @return HasMany<Heartbeat, $this>
+     */
+    public function heartbeats(): HasMany
+    {
+        return $this->hasMany(Heartbeat::class);
+    }
+
+    /**
+     * تاريخ حالة الاتصال — صف عند كل تحول فقط (M6).
+     *
+     * @return HasMany<ConnectionStatusHistory, $this>
+     */
+    public function connectionHistory(): HasMany
+    {
+        return $this->hasMany(ConnectionStatusHistory::class)->orderByDesc('from_at');
+    }
+
+    /**
+     * أوامر Connector المستهدفة للتثبيت (M6).
+     *
+     * @return HasMany<ConnectorCommand, $this>
+     */
+    public function connectorCommands(): HasMany
+    {
+        return $this->hasMany(ConnectorCommand::class)->orderByDesc('created_at');
+    }
+
+    /**
+     * الترخيص الفعّال غير النهائي للتثبيت (draft/active/grace/suspended).
+     *
+     * @return HasOne<License, $this>
+     */
+    public function currentLicense(): HasOne
+    {
+        return $this->hasOne(License::class)
+            ->whereIn('status', ['draft', 'active', 'grace', 'suspended'])
+            ->orderByDesc('version');
+    }
+
+    /** المهلة القصوى بين Heartbeats قبل اعتبار التثبيت offline (مواصفات البناء §6.5). */
+    public function offlineAfterSeconds(): int
+    {
+        return $this->heartbeat_interval_sec * $this->offline_after_missed;
     }
 }

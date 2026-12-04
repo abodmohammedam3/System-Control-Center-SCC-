@@ -53,6 +53,7 @@
                         <th>{{ __('installations.customer') }}</th>
                         <th>{{ __('installations.product') }}</th>
                         <th>{{ __('installations.status') }}</th>
+                        <th>{{ __('connector.connection_status') }}</th>
                         <th>{{ __('installations.db_strategy') }}</th>
                         <th>{{ __('installations.credentials_count') }}</th>
                         <th>{{ __('installations.deployments_count') }}</th>
@@ -68,6 +69,12 @@
                             <td>{{ $installation->customer?->name ?? '—' }}</td>
                             <td>{{ $installation->product?->name ?? '—' }}</td>
                             <td><span class="badge badge-status-{{ $installation->status }}">{{ __('installations.'.$installation->status) }}</span></td>
+                            <td>
+                                <span class="badge badge-connection-{{ $installation->connection_status }}">{{ __('connector.connection_'.$installation->connection_status) }}</span>
+                                @can('monitoring.view')
+                                    <a href="{{ route('monitoring.show', $installation) }}" class="ms-1 small text-decoration-none">{{ __('connector.heartbeats') }}</a>
+                                @endcan
+                            </td>
                             <td class="small">{{ __('installations.db_strategy_'.$installation->db_strategy) }}</td>
                             <td>{{ $installation->credentials_count }}</td>
                             <td>{{ $installation->deployments_count }}</td>

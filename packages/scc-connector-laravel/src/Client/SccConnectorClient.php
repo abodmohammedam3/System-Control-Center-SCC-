@@ -1,0 +1,148 @@
+<?php
+
+namespace Scc\Connector\Client;
+
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
+use Scc\Connector\Config\SccConnectorConfig;
+use Scc\Connector\Support\RequestSigner;
+
+/**
+ * عميل قناة SCC Connector — حزمة Laravel تُثبَّت في نظام العميل
+ * (خطة التنفيذ §4.7: Handshake، Heartbeat، جلب الترخيص الموقّع، Polling للأوامر).
+ *
+ * مبادئ البروتوكول:
+ * - كل الاتصالات Outbound HTTPS من العميل إلى SCC — لا Webhook وارد.
+ * - كل طلب موقّع HMAC-SHA256 بترويسات X-SCC-* مع nonce فريد لكل طلب.
+ * - X-SCC-Idempotency-Key على العمليات المغيرة للحالة (إعادة المحاولة الآمنة).
+ * - إعادة المحاولة على فشل الشبكة مسؤولية المستدعي أو sendOnce/retry wrapper —
+ *   v1 يعيد الاستجابة الخام ويرمي استثناء للفشل القاسي.
+ */
+class SccConnectorClient
+{
+    /** @var callable|null بديل النقل للتكامل داخل العمليات (اختبارات E2E). */
+    protected $transport = null;
+
+    public function __construct(protected readonly SccConnectorConfig $config) {}
+
+    /** استبدال طبقة النقل — يُستخدم في اختبارات التكامل داخل عملية SCC نفسها. */
+    public function withTransport(?callable $transport): static
+    {
+        $this->transport = $transport;
+
+        return $this;
+    }
+
+    /** أول ربط — تعريف Connector ومكوناته، واستقبال الإعدادات والمفتاح العام. */
+    public function handshake(array $components, array $environment = [], array $options = []): array
+    {
+        $payload = array_filter([
+            'connector_version' => $options['connector_version'] ?? '1.0.0',
+            'components' => $components,
+            'environment' => $environment ?: null,
+        ], fn ($value) => $value !== null);
+
+        return $this->send('POST', '/handshake', $payload, idempotencyKey: $options['idempotency_key'] ?? null);
+    }
+
+    /** نبضة دورية انتهازية — تُستدعى عند طلبات التطبيق أو من مجدول اختياري. */
+    public function heartbeat(array $payload = []): array
+    {
+        return $this->send('POST', '/heartbeat', $payload, idempotencyKey: null);
+    }
+
+    /** جلب أحدث ترخيص موقّع — يُخزن محلياً ويُتحقق منه دون شبكة (LicenseVerifier). */
+    public function fetchLicense(): array
+    {
+        return $this->send('GET', '/license');
+    }
+
+    /** سحب الأوامر المعلقة (Polling) — لا أمر وارد إلى العميل. */
+    public function pollCommands(): array
+    {
+        return $this->send('GET', '/commands');
+    }
+
+    /** تقرير نتيجة أمر — Idempotent على مستوى SCC (الأمر النهائي يعيد حالته). */
+    public function reportCommandResult(string $commandId, string $status, ?array $result = null): array
+    {
+        return $this->send(
+            'POST',
+            "/commands/{$commandId}/result",
+            array_filter([
+                'status' => $status,
+                'result' => $result,
+            ], fn ($value) => $value !== null),
+            idempotencyKey: 'cmd-result-'.$commandId,
+        );
+    }
+
+    /**
+     * إرسال موقّع واحد — يستخدم طبقة النقل المعرفة أو Laravel HTTP client.
+     *
+     * @return array{ok: bool, data: array|null, error: array|null, server_time: string}
+     */
+    public function send(string $method, string $path, ?array $payload = null, ?string $idempotencyKey = null): array
+    {
+        $body = $payload === null || $payload === []
+            ? ''
+            : (string) json_encode($payload, JSON_UNESCAPED_SLASHES);
+
+        if ($body === '' && $payload !== null) {
+            $body = (string) json_encode($payload, JSON_UNESCAPED_SLASHES);
+        }
+
+        $headers = $this->signedHeaders(strtoupper($method), '/api/connector/v1'.$path, $body);
+
+        if ($idempotencyKey !== null && $idempotencyKey !== '') {
+            $headers['X-SCC-Idempotency-Key'] = $idempotencyKey;
+        }
+
+        if ($this->transport !== null) {
+            return ($this->transport)($method, '/api/connector/v1'.$path, $headers, $body);
+        }
+
+        $request = Http::baseUrl($this->config->baseUrl)
+            ->timeout($this->config->timeoutSeconds)
+            ->when(! $this->config->verifyTls, fn ($client) => $client->withoutVerifying())
+            ->withHeaders($headers);
+
+        try {
+            $response = match (strtoupper($method)) {
+                'GET' => $request->get('/api/connector/v1'.$path),
+                // الجسم المرسل يجب أن يطابق الجسم الموقّع حرفياً — حتى الفراغ
+                'POST' => $request->withBody($body, 'application/json')->post('/api/connector/v1'.$path),
+                default => throw new \InvalidArgumentException("Unsupported method [{$method}]."),
+            };
+        } catch (ConnectionException $exception) {
+            // §4.7: فشل الشبكة لا ينهار النظام المحلي — استثناء واضح يعاد المحاولة به
+            throw new SccConnectionException('SCC connection failed: '.$exception->getMessage(), 0, $exception);
+        }
+
+        $decoded = $response->json();
+
+        if (! is_array($decoded) || ! array_key_exists('ok', $decoded)) {
+            throw new SccProtocolException("SCC responded with a malformed envelope [{$response->status()}].", $response->status());
+        }
+
+        return $decoded;
+    }
+
+    /** ترويسات الطلب الموقّع — nonce فريد 32 hex لكل طلب. */
+    protected function signedHeaders(string $method, string $path, string $body): array
+    {
+        $timestamp = (string) time();
+        $nonce = bin2hex(random_bytes(16));
+
+        $message = RequestSigner::message($method, $path, $timestamp, $nonce, $body);
+
+        return [
+            'X-SCC-Key-Id' => $this->config->keyId,
+            'X-SCC-Timestamp' => $timestamp,
+            'X-SCC-Nonce' => $nonce,
+            'X-SCC-Signature' => RequestSigner::sign($message, $this->config->secret),
+            'Content-Type' => 'application/json',
+            'Accept' => 'application/json',
+        ];
+    }
+}

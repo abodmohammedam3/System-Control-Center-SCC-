@@ -1,89 +1,117 @@
 # SCC — بروتوكول Connector والمصادقة
 
-> **الحالة:** مسودة أولية (M0) للمراجعة الأمنية — خطة التنفيذ §4.8 تشترط مراجعة أمنية قبل التنفيذ في M6. المصادر: خطة التنفيذ §4.7–4.9، مواصفات البناء §7.
+> **الحالة:** معتمد ومُنفَّذ في M6 — مطابق لخطة التنفيذ §4.7–4.10 ومواصفات البناء §7، وبقرارات SCC-ADR-021. المراجعة الأمنية للصيغة موثقة في DECISIONS.md.
 
 ## 1. مبادئ عامة
 
-- كل الاتصالات Outbound HTTPS من نظام العميل إلى SCC — لا Webhook وارد إلى العميل.
-- JSON فقط، مسار `/api/connector/v1`.
-- استجابة موحدة: `{ "ok": true|false, "data": {}, "error": {"code","message"}, "server_time": "ISO-8601 UTC" }`.
-- Connector لا يفترض وجود Cron أو Queue Worker لدى العميل — Heartbeat انتهازياً عند طلبات التطبيق + Polling.
+- كل الاتصالات **Outbound HTTPS** من نظام العميل إلى SCC — لا Webhook وارد إلى العميل.
+- JSON فقط، مسار الأساس `/api/connector/v1`، إصدار القناة في المسار (versioning بالمسار).
+- استجابة موحدة من كل نقطة: `{ "ok": true|false, "data": {}, "error": {"code","message","details"?}, "server_time": "ISO-8601 UTC" }`.
+- Connector لا يفترض وجود Cron أو Queue Worker لدى العميل — Heartbeat انتهازياً عند طلبات التطبيق + Polling عند أي فرصة.
+- فصل قنوات كامل: قناة Connector بجلسة الإدارة لا تتفاعل، وقناة الإدارة لا تصل إلى نقاط Connector.
 
 ## 2. وظيفتا توقيع منفصلتان
 
 | الغرض | الخوارزمية | المفتاح |
 |---|---|---|
-| مصادقة طلبات Connector → SCC | HMAC-SHA256 | سر خاص بكل تثبيت (يُعرض مرة واحدة عند الإنشاء/التدوير) |
-| توقيع التراخيص SCC → Connector | Ed25519 (EdDSA/JWS) | الخاص يبقى في SCC فقط؛ العام يوزع مع Connector؛ دعم `kid` للتدوير |
+| مصادقة طلبات Connector → SCC | HMAC-SHA256 | سر خاص بكل اعتماد (32 بايت، يُعرض نصاً **مرة واحدة** عند الإنشاء/التدوير) |
+| توقيع التراخيص SCC → Connector | Ed25519 (EdDSA/JWS Compact) | الخاص يبقى في SCC مشفراً؛ العام يوزَّع في Handshake وGET /license؛ `kid` للتدوير |
 
-## 3. ترويسات المصادقة
+## 3. ترويسات المصادقة (إلزامية لكل طلب)
 
 | الترويسة | المعنى |
 |---|---|
-| X-SCC-Key-Id | معرف بيانات اعتماد التثبيت |
-| X-SCC-Timestamp | وقت الطلب UTC (ثوانٍ) |
-| X-SCC-Nonce | قيمة عشوائية فريدة لكل طلب |
-| X-SCC-Signature | HMAC-SHA256 على: method + path + timestamp + nonce + sha256(body) |
-| X-SCC-Idempotency-Key | اختياري للعمليات المغيرة للحالة |
+| X-SCC-Key-Id | معرف اعتماد التثبيت (≤ 64 حرفاً) |
+| X-SCC-Timestamp | وقت الطلب UTC بالثواني (رقمي) |
+| X-SCC-Nonce | قيمة عشوائية فريدة لكل طلب (8–128 حرفاً) |
+| X-SCC-Signature | HMAC-SHA256 hex صغيرة (64 حرفاً) |
+| X-SCC-Idempotency-Key | اختياري (≤ 128 حرفاً) للعمليات المغيرة للحالة |
 
-**القواعد:** رفض الطلب عند فرق ساعة > ±5 دقائق؛ حفظ nonce ضمن `api_nonces` لمدة 10 دقائق ورفض أي تكرار؛ مقارنة التوقيع بـ `hash_equals`؛ ربط كل طلب بالتثبيت من `key_id` فقط ولا يُقبل `installation_id` من جسم الطلب؛ Idempotency للعمليات المغيرة.
-
-## 4. Endpoints الأولية
+### صيغة التوقيع الموثقة (SCC-ADR-021)
 
 ```text
-POST /handshake                     أول ربط: تعريف Connector وإرجاع الإعدادات والمفتاح العام
-POST /heartbeat                     حالة دورية: ترجع حالة التثبيت/الترخيص/الأوامر/التحديثات
-GET  /license                       جلب أحدث ترخيص موقّع (Signed License Token)
-POST /devices/register              تسجيل جهاز مع فرض الحدود والحظر
-POST /devices/check                 تحقق خادمي من حالة جهاز قبل العمليات المحمية
-POST /devices/unregister            إلغاء تسجيل جهاز
-POST /features/check                التحقق من تفعيل ميزة (للحالات الحرجة)
-GET  /commands                      سحب الأوامر المعلقة (Polling)
-POST /commands/{id}/result          إبلاغ نتيجة أمر
-POST /updates/report                الإبلاغ عن بدء/نجاح/فشل تحديث
-GET  /support/session/{id}          حالة جلسة الدعم وصلاحياتها المتبقية
-POST /support/session/{id}/events   تسجيل عمليات جلسة الدعم
+message   = METHOD "\n" PATH "\n" TIMESTAMP "\n" NONCE "\n" SHA256HEX(BODY)
+signature = HMAC-SHA256(secret, message)   # hex صغيرة
 ```
 
-## 5. أكواد الأخطاء الثابتة
+- **METHOD**: حروف كبيرة (POST/GET).
+- **PATH**: مسار الطلب بعد المضيف **بلا query string** — مثال: `/api/connector/v1/heartbeat`.
+- **BODY**: جسم الطلب الخام بايتات (GET جسمه فارغ). يجب أن يطابق ما يُرسل حرفياً.
+- المقارنة عبر `hash_equals` فقط (ثابتة زمنياً).
 
-`INVALID_SIGNATURE`, `REPLAY_DETECTED`, `CLOCK_SKEW`, `INSTALLATION_SUSPENDED`, `LICENSE_EXPIRED`, `DEVICE_BLOCKED`, `DEVICE_LIMIT_REACHED`, `FEATURE_NOT_ENABLED`, `RATE_LIMITED`.
+### قواعد الفحص في SCC (بترتيب مقصود)
 
-Rate limit ابتدائي: 60 طلب/دقيقة لكل key_id — قابل للضبط والاختبار.
+1. اكتمال الترويسات وشكلها → `MISSING_HEADERS`/`INVALID_SIGNATURE`.
+2. حل الاعتماد من `X-SCC-Key-Id` **حصرياً** — الربط بالتثبيت من المفتاح المصادق عليه ولا يُقبل `installation_id` من الجسم.
+3. الاعتماد الملغى/المنتهي → `CREDENTIAL_UNUSABLE` فوراً.
+4. حد المعدل لكل key_id (الإعداد `api_rate_limit_per_min`، افتراضي 60/دقيقة، نافذة متدحرجة) → `RATE_LIMITED` + `Retry-After`.
+5. انحراف الساعة: `|now − timestamp| > clock_skew_sec` (افتراضي 300) → `CLOCK_SKEW`.
+6. إدعاء الـ Nonce ذرياً (إدخال فريد `(key_id, nonce)` في `api_nonces`) — تكراره → `REPLAY_DETECTED` حتى لو كان التوقيع صحيحاً. حياة الـ nonce = `max(2 × clock_skew_sec, 600)` ثانية.
+7. فحص التوقيع → `INVALID_SIGNATURE`.
+8. بعد نجاح المصادقة فقط: فرض حالة التثبيت (suspended/expired/archived → `INSTALLATION_SUSPENDED`؛ maintenance/pending_activation/active مسموحة)، وتحديث `last_used_at` (مقنّن بدقيقة).
 
-## 6. الأوامر المسموحة (قائمة بيضاء مغلقة)
+### Idempotency
+
+- نفس `(key_id, X-SCC-Idempotency-Key)` مع نفس بصمة الجسم → تعاد **الاستجابة المخزنة حرفياً** (ترويسة `X-SCC-Idempotent-Replay: true`).
+- نفس المفتاح بجسم مختلف → `IDEMPOTENCY_CONFLICT` (409).
+- الاستجابات 2xx تُخزَّن 24 ساعة (تنظيف مجدول). النبضات بلا مفتاح Idempotency هي نبضات مستقلة مقصودة.
+
+## 4. نقاط النهاية المنفذة في M6
+
+| الطريقة والمسار | الوظيفة |
+|---|---|
+| POST /handshake | أول ربط: تعريف Connector (إصداره ومكوناته وبيئة محدودة الحقول)، يخزن بيانات الربط، **يفعّل آلياً** تثبيت `pending_activation` عند وجود ترخيص صالح (§6.1)، ويعيد الإعدادات والمفتاح العام والقائمة البيضاء |
+| POST /heartbeat | نبضة دورية: تسجل صف heartbeat وترفع الحالة online، وتعيد حالة التثبيت والفواصل الزمنية، ورمز الترخيص إن تغيّر `kid`، ومعرفات الأوامر المعلقة، و`available_updates` فارغة في v1 (نطاق M9) |
+| GET /license | أحدث ترخيص موقّع بأي حالة غير مسودة + المفتاح العام المطابق لـ `kid` الرمز. لا رمز إطلاقاً → `LICENSE_EXPIRED`. الحالة الإدارية (suspended/منتهٍ) تصل للـ Connector ليفصل القرار محلياً |
+| GET /commands | سحب الأوامر القابلة للتسليم (pending/delivered) الأقدم أولاً (≤ 10) — أول سحب يحول pending → delivered مرة واحدة؛ إعادة السحب تعيد نفس الأوامر لمنع الفقد |
+| POST /commands/{id}/result | تقرير نتيجة (succeeded/failed + تفاصيل ≤ 4KB) — Idempotent: أمر نهائي يعيد حالته دون تغيير أو ازدواج تدقيق؛ أمر منتهي المهلة يتحول expired ثم `COMMAND_EXPIRED` |
+
+نقاط الأجهزة (`/devices/*`) والتحديثات (`/updates/report`) وجلسات الدعم (`/support/session/*`) تُنفَّذ في مراحلها (M7/M9/M8) على نفس المصادقة — المسار الموثق في OPENAPI يشير إليها.
+
+## 5. القائمة البيضاء المغلقة للأوامر (§7.4)
 
 `refresh_license`, `send_diagnostics_snapshot`, `enter_maintenance`, `exit_maintenance`, `check_for_update`, `revoke_local_credentials`, `end_support_session`.
 
-أي نوع آخر يُرفض عند الإنشاء في SCC ويتجاهله Connector عند الاستلام. لا يحمل أي أمر نصًا قابلاً للتنفيذ. الأوامر Idempotent بـ `command_id`.
+- أي نوع آخر يُرفض في SCC عند الإنشاء خادمياً، ويتجاهله Connector عند الاستلام.
+- لا يحمل أي أمر نصاً قابلاً للتنفيذ — الحمولة بيانات وصفية ≤ 4KB.
+- حالة الأمر: `pending → delivered → succeeded/failed`، و`expired` للمعلق بعد مهلة القناة (`connector_command_ttl_hours`، افتراضي 168 ساعة).
 
-## 7. الترخيص الموقّع (Signed License Token)
+## 6. حالة الاتصال المشتقة (§6.5)
 
-JWS بخوارزمية EdDSA (Ed25519) يحمل: `installation_uid`, `product`, `status`, `starts_at`, `ends_at`, `grace_period_days`, `features[]`, `limits{}`, `license_version`, `issued_at`, `kid`.
+`never_connected → online ⇄ offline`.
 
-القرار المحلي في Connector: ساري → تشغيل كامل؛ بعد `ends_at` وضمن السماح → تشغيل مع تحذير؛ بعد السماح → وضع مقيّد/إيقاف حسب سياسة المنتج؛ **انقطاع الاتصال وحده لا يوقف النظام قبل نهاية السماح**.
+- `online`: عند أول Handshake/Heartbeat ناجح.
+- `offline`: إذا مضى أكثر من `heartbeat_interval_sec × offline_after_missed` منذ آخر نبضة — يكتشفه المكتشف المجدول **كل دقيقة** (خطة التنفيذ §11) ويكتب التحوّل مرة واحدة.
+- كل تحوّل يكتب صف `connection_status_history` (إغلاق الصف الجاري بـ to_at) — الاحتفاظ سنتان.
+- عدم وصول نبضة لا يثبت وحده تعطل التطبيق — الواجهة تعرض Offline مع وقت آخر اتصال (§4.10).
 
-### 7.1 الصيغة المنفذة فعليًا في M4 (SCC-ADR-019)
+## 7. أكواد الأخطاء الثابتة وحالات HTTP
 
-- بنية الرمز: JWS Compact — `base64url(header).base64url(payload).base64url(signature)` بترويسة `{"alg":"EdDSA","typ":"JWT","kid":"scc-…"}`.
-- التوقيع: Ed25519 (تنفيذ داخلي وفق ADR-018، مُثبت بمتجهات RFC 8032) على ASCII المكون من جزأي الترويسة والمحتوى، بالمفتاح الخاص المقيم في SCC (مشفر في السكون، لا يوزع أبداً).
-- الأزمنة ISO-8601 UTC (`2026-01-01T00:00:00+00:00`)، و`features[]` مفاتيح الميزات الممكنة مرتبة، و`limits{}` قد يحوي قيماً فارغة.
-- كل انتقال يزيد `license_version` ويعيد التوقيع بلقطة الميزات الحالية — آخر رمز يُحفظ في `licenses.signed_token` ويرجع في `GET /license` (M6).
+| الكود | HTTP | متى |
+|---|---|---|
+| INVALID_SIGNATURE | 401 | ترويسة شكلها خاطئ / مفتاح غير معروف / توقيع غير مطابق (رسالة موحدة لا تكشف وجود المفتاح) |
+| CREDENTIAL_UNUSABLE | 401 | اعتماد revoked أو منتهي الصلاحية (إضافة موثقة ADR-021) |
+| REPLAY_DETECTED | 409 | Nonce مستخدم سابقاً |
+| CLOCK_SKEW | 400 | فرق الوقت تجاوز المسموح |
+| MISSING_HEADERS | 400 | ترويسة ناقصة (إضافة موثقة ADR-021) |
+| INSTALLATION_SUSPENDED | 403 | التثبيت suspended/expired/archived (بعد نجاح المصادقة) |
+| LICENSE_EXPIRED | 403 | لا ترخيص موقّع للتثبيت عند GET /license |
+| DEVICE_BLOCKED / DEVICE_LIMIT_REACHED / FEATURE_NOT_ENABLED | 403 | محفوظة لنقاط M7 |
+| RATE_LIMITED | 429 | تجاوز حد المعدل (مع Retry-After) |
+| VALIDATION_ERROR | 422 | بيانات غير صالحة (تفاصيل الحقول داخل error.details) |
+| NOT_FOUND | 404 | مورد غير موجود أو لا يخص التثبيت المصادق عليه |
+| IDEMPOTENCY_CONFLICT | 409 | نفس مفتاح Idempotency بجسم مختلف |
+| COMMAND_EXPIRED | 409 | نتيجة أمر تجاوز مهلته |
+| INTERNAL_ERROR | 500 | خطأ غير متوقع (يُسجل داخلياً، لا تفاصيل للعميل) |
 
-### 7.2 أسبقية القرار المحلي (مطبقة في LicenseVerifier — مكوّن نقي بلا شبكة/DB)
+## 8. حزمة Connector وتطبيق العرض
 
-1. `revoked` في الرمز → رفض نهائي يتجاوز أي حساب زمني.
-2. الوقت بعد `ends_at + grace_period_days` → `expired` محلياً حتى لو قال الرمز `suspended` (الانتهاء لا يحتاج اتصالاً — خطة التنفيذ §4.5).
-3. `suspended` → منع التشغيل حتى استئناف (يصل الأمر عند أول اتصال).
-4. قبل `starts_at` → `pending_start`؛ ضمن الفترة → `active`؛ بين `ends_at` ونهاية السماح → `grace` مع تحذير.
-5. رفض أي ترويسة `alg` غير `EdDSA` (منع alg confusion)، وفحص ربط `installation_uid` عند المعرفة المسبقة — رفض ترخيص تثبيت آخر.
+- **scc/scc-connector-laravel** (packages/scc-connector-laravel): عميل `SccConnectorClient` (handshake/heartbeat/fetchLicense/pollCommands/reportCommandResult) بتوقيع تلقائي وnonce فريد لكل طلب، و`LicenseVerifier` + `Ed25519` مكوّنان نقيان للتحقق المحلي بلا شبكة ولا قاعدة بيانات. الإعدادات عبر `config/scc-connector.php` أو env (`SCC_BASE_URL`, `SCC_KEY_ID`, `SCC_SECRET`).
+- **demo/target-app**: تطبيق Laravel صغير يستهلك الحزمة بأوامر `scc:handshake` / `scc:license` / `scc:heartbeat` / `scc:poll` / `scc:loop` — خطوات التشغيل في RUNBOOK.md. الاتصال عبر HTTPS/TLS فقط في الإنتاج.
 
-## 8. قيم مبدئية (قابلة للضبط عبر settings)
+## 9. حدود معروفة موثقة (§10)
 
-Heartbeat كل 5 دقائق؛ Offline بعد 3 فواصل؛ فرق الساعة ±300 ثانية؛ صلاحية nonce 10 دقائق؛ رابط الموافقة 24 ساعة؛ جلسة دعم افتراضي 60 دقيقة وحد أقصى 8 ساعات؛ rate limit 60/دقيقة.
-
-## 9. خطوات اعتماد البروتوكول قبل M6
-
-1. مراجعة أمنية لهذا المستند (خاصة التوقيع والتدوير والReplay).
-2. اعتماد صيغة JWS النهائية والحقول الإلزامية.
-3. توثيق النهائي في `OPENAPI.yaml` + حزمة Connector المرجعية.
+1. التعليق الفوري يعمل عند أول اتصال ناجح — نظام مقطوع كلياً لا يُوقف إلا بانتهاء ترخيصه الموقّع محلياً.
+2. انقطاع النبضة لا يثبت تعطل التطبيق — قد يكون شبكة/استضافة.
+3. الـ nonce في الذاكرة الزمنية max(2×skew, 600s) — نافذة أوسع من الانحراف دائماً.
+4. Audit يسجل أحداث القناة الحساسة (handshake، دورة الأوامر، التفعيل) بلا أسرار ولا رموز كاملة — نبضات الاتصال تُسجل في جدولها الخاص لا في Audit (حجم).

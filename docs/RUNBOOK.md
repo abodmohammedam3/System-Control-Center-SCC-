@@ -110,3 +110,50 @@ php artisan db:seed
 ### حدود موثقة (لا تُدعى إمكانات غير موجودة)
 - تعليق/إبطال ترخيص لا يصل فوراً لنظام منقطع عن الشبكة — يصل عند أول اتصال، لكن **انتهاء الترخيص محليًا بعد نهاية السماح لا يحتاج اتصالاً** (§4.5).
 - حدود `limits{max_devices/max_users}` تحفظ وتوقّع في الرمز في M4؛ الفرض الخادمي الفعلي يبدأ في M5/M6 عبر مسار الأجهزة.
+
+## 10. قناة Connector وتطبيق العرض (M6)
+
+### الجدولة الإلزامية للقناة (إضافة إلى جدولة M4)
+- `connector.offline-detection` — كل دقيقة: اكتشاف التثبيتات التي تجاوزت مهلة النبضة وتسجيل التحول offline مرة واحدة (§4.10/§11). يتطلب `php artisan schedule:run` كل دقيقة.
+- `connector.cleanup` — يومياً: تنظيف api_nonces وidempotency_records وheartbeats وفق الاحتفاظ، إغلاق تاريخ الاتصال بعد سنتين، وتحويل الأوامر المتجاوزة مهلتها إلى expired.
+- بعد كل طلب أمر أو تدوير اعتماد لا تحتاج إعادة نشر — القناة تقرأ الإعدادات من جدول settings مباشرة.
+
+### تشغيل Demo Target App (إثبات القناة فعلياً)
+```bash
+# 1) تجهيز SCC (بيئة تطوير): قاعدة + بذر + خادم
+php artisan migrate --seed
+php -S 127.0.0.1:8000 -t public        # أو php artisan serve
+
+# 2) إنشاء بيانات العرض: عميل/منتج/تثبيت/اعتماد/ترخيص — عبر الواجهة الإدارية:
+#    عميل ← منتج ← تثبيت ← اعتماد (انسخ السر المعرض مرة واحدة!) ← ترخيص ثم تفعيل.
+#    يعرض التثبيت key_id والسر مرة واحدة فقط عند الإنشاء.
+
+# 3) تجهيز تطبيق العرض التجريبي
+cd demo/target-app
+composer install
+cp .env.example .env                    # اضبط APP_KEY + SCC_BASE_URL + SCC_KEY_ID + SCC_SECRET
+php artisan key:generate
+
+# 4) الإثبات الحي (موافق معيار قبول M6)
+php artisan scc:handshake   # أول ربط — يفعّل التثبيت آلياً مع ترخيص صالح (§6.1)
+php artisan scc:license     # جلب الرمز الموقّع والتحقق المحلي دون شبكة
+php artisan scc:heartbeat   # النبضة → حالة التثبيت online في صفحة المراقبة
+php artisan scc:poll        # سحب الأوامر المعلقة وتقرير نتائجها
+php artisan scc:loop --times=3 --sleep=30   # نبضات متكررة
+
+# 5) إثبات Offline: أوقف النبضات ثم نفّذ المكتشف المجدول (أو انتظر دقيقة Cron)
+php artisan tinker --execute="app(App\Connector\Actions\DetectOfflineInstallationsAction::class)();"
+#    الحالة تصبح offline في المراقبة ويكتب صف تحوّل في connection_status_history.
+
+# 6) عودة الاتصال: php artisan scc:heartbeat → online مع صف تاريخ جديد.
+```
+
+### تدوير اعتماد Connector دون توقف
+- من صفحة التثبيت: تدوير الاعتماد → الاعتماد الجديد active والقديم rotating خلال فترة التداخل (48 ساعة افتراضياً) — مفتاحان صالحان؛ حدّث `.env` في نظام العميل بالاعتماد الجديد قبل انتهاء التداخل ثم ألغِ القديم.
+
+### استكشاف أخطاء القناة
+- `INVALID_SIGNATURE`: ترويسة/جسم غير مطابقين للصيغة — تحقق أن الجسم المرسل يطابق الموقّع حرفياً (بلا flags ترميز مختلفة).
+- `REPLAY_DETECTED`: nonce مكرر — يجب nonce فريد لكل طلب حتى في إعادة المحاولة؛ إعادة المحاولة الآمنة عبر X-SCC-Idempotency-Key.
+- `CLOCK_SKEW`: فحص NTP لدى العميل، أو رفع الإعداد clock_skew_sec (حتى 3600).
+- `RATE_LIMITED`: احترم Retry-After؛ الرفع عبر إعداد api_rate_limit_per_min.
+- سجل أحداث القناة في audit_logs بنوع الممثل `connector` (handshake، دورة الأوامر، التفعيل الآلي).

@@ -38,6 +38,15 @@
         .badge-status-confirmed { background-color: #198754; }
         .badge-status-failed { background-color: #dc3545; }
         .badge-status-reversed { background-color: #343a40; }
+        // شارات M6 — حالة الاتصال وأوامر Connector
+        .badge-connection-online { background-color: #198754; }
+        .badge-connection-offline { background-color: #dc3545; }
+        .badge-connection-never_connected { background-color: #6c757d; }
+        .badge-command-pending { background-color: #ffc107; color: #212529; }
+        .badge-command-delivered { background-color: #0dcaf0; color: #212529; }
+        .badge-command-succeeded { background-color: #198754; }
+        .badge-command-failed { background-color: #dc3545; }
+        .badge-command-expired { background-color: #343a40; }
         code.small-code { font-size: .8em; word-break: break-all; }
     </style>
 </head>
@@ -57,6 +66,9 @@
             @endcan
             @can('installations.view')
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('installations.*') ? 'active' : '' }}" href="{{ route('installations.index') }}">{{ __('installations.nav.installations') }}</a></li>
+            @endcan
+            @can('monitoring.view')
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('monitoring.*') ? 'active' : '' }}" href="{{ route('monitoring.index') }}">{{ __('connector.monitoring_title') }}</a></li>
             @endcan
             @can('licenses.view')
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('licenses.*') ? 'active' : '' }}" href="{{ route('licenses.index') }}">{{ __('licensing.nav.licenses') }}</a></li>

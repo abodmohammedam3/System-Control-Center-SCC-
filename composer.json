@@ -3,7 +3,10 @@
     "name": "abodmohammedam3/system-control-center-scc",
     "type": "project",
     "description": "System Control Center (SCC) — منصة مركزية لإدارة المنتجات والعملاء والتثبيتات والتراخيص والفوترة والمراقبة والدعم.",
-    "keywords": ["laravel", "framework"],
+    "keywords": [
+        "laravel",
+        "framework"
+    ],
     "license": "MIT",
     "require": {
         "php": "^8.3",
@@ -17,7 +20,8 @@
         "laravel/pint": "^1.27",
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.6",
-        "phpunit/phpunit": "^12.5.12"
+        "phpunit/phpunit": "^12.5.12",
+        "scc/scc-connector-laravel": "*@dev"
     },
     "autoload": {
         "psr-4": {
@@ -82,5 +86,14 @@
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "repositories": [
+        {
+            "type": "path",
+            "url": "packages/scc-connector-laravel",
+            "options": {
+                "symlink": true
+            }
+        }
+    ]
 }

@@ -163,3 +163,19 @@
 - UID فريد للتثبيت — **منفذ في M3** (فهرس فريد + توليد فقط في Action).
 - الاعتماد مرتبط بتثبيته — **منفذ في M3** (FK + فحص في Rotate/Revoke).
 - إلغاء الاعتماد يمنع استخدامه — **منفذ في M3** (`revoked` نهائية + `isUsable()`؛ الفرض الفعلي على طلبات Connector في وسيط M6).
+
+## 5. جداول M6 المنشأة فعلياً (Connector API والمراقبة — SCC-ADR-021)
+
+| الجدول | الحقول الأساسية | ملاحظات |
+|---|---|---|
+| `heartbeats` | id (ULID), installation_id FK, deployment_id FK nullable, received_at, app_version, connector_version, health (ok/degraded), metrics JSON ≤ 4KB, ip | سجل إلحاقي بلا timestamps؛ فهرس `(installation_id, received_at)` + `received_at` للتنظيف؛ احتفاظ 90 يوماً (إعداد `heartbeats_retention_days`) |
+| `connection_status_history` | id (ULID), installation_id FK, status (never_connected/online/offline), from_at, to_at nullable | صف عند كل تحوّل فقط؛ الصف الجاري to_at = null؛ فهرس `(installation_id, from_at)`؛ احتفاظ سنتان |
+| `api_nonces` | id (ULID), key_id, nonce, expires_at | قيد فريد `(key_id, nonce)` — منع Replay ذرّي؛ حياة = max(2×clock_skew, 600s)؛ تنظيف يومي |
+| `idempotency_records` | id (ULID), key_id, idempotency_key, endpoint, request_hash, response_status, response_body, expires_at | قيد فريد `(key_id, idempotency_key)`؛ الاستجابات 2xx فقط؛ حياة 24 ساعة؛ تنظيف يومي |
+| `connector_commands` | id (ULID), installation_id FK, type (القائمة البيضاء), payload JSON ≤ 4KB, status, idempotency_key nullable, created_by FK users, delivered_at, result JSON, result_at, expires_at | قيد فريد `(installation_id, idempotency_key)`؛ آلة pending → delivered → succeeded/failed + expired؛ فهرس `(installation_id, status, created_at)` |
+
+أعمدة M6 على `installations`: `connection_status` (مشتق، مفهرس), `last_heartbeat_at`, `last_seen_ip`, `connector_version`, `connector_components` JSON, `environment_meta` JSON, `handshake_at`.
+
+المؤجل من مجال §5.6 إلى مراحله: `devices` (M7)، `alerts` (M10 وفق §8-M10)، وجداول الدعم والتحديث إلى M8/M9.
+
+علاقات M6: Installation 1—N Heartbeat؛ Installation 1—N ConnectionStatusHistory؛ Installation 1—N ConnectorCommand؛ ConnectorCommand N—1 User (created_by، users.id داخلي bigint — ADR-019).

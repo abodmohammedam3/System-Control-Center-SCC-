@@ -1,15 +1,181 @@
 openapi: 3.1.0
 info:
   title: SCC Connector API
-  version: 1.0.0-m0-skeleton
+  version: 1.0.0-m6
   description: >
-    هيكل أولي لمواصفة Connector API على المسار /api/connector/v1.
-    يوسع هذا الملف بالكامل في المرحلة M6 بعد اعتماد CONNECTOR_PROTOCOL.md
-    واجتياز المراجعة الأمنية. جميع الاستجابات تستخدم الغلاف الموحد Envelope.
+    مواصفة قناة Connector — الإصدار v1 على المسار /api/connector/v1 (مرحلة M6).
+    كل طلب موقّع HMAC-SHA256 بترويسات X-SCC-* (الصيغة موثقة في CONNECTOR_PROTOCOL.md §3
+    وSCC-ADR-021). كل الاستجابات بالغلاف الموحد Envelope. نقاط الأجهزة والتحديثات
+    وجلسات الدعم تُنفَّذ في مراحلها (M7/M8/M9) على نفس المصادقة.
 servers:
   - url: /api/connector/v1
-    description: قناة Connector
+    description: قناة Connector (HTTPS إلزامي في الإنتاج)
+security:
+  - SccSignature: []
+tags:
+  - name: connection
+    description: أول ربط والنبضة الدورية
+  - name: license
+    description: الترخيص الموقّع
+  - name: commands
+    description: Polling الأوامر وتقارير النتائج
+paths:
+  /handshake:
+    post:
+      tags: [connection]
+      operationId: handshake
+      summary: أول ربط — تعريف Connector وإرجاع الإعدادات والمفتاح العام
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandshakeRequest'
+      responses:
+        '200':
+          description: تم الربط — data يحمل الإعدادات وحالة التثبيت والتفعيل الآلي
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/HandshakeData'
+        '400': { $ref: '#/components/responses/EnvelopeError' }
+        '401': { $ref: '#/components/responses/EnvelopeError' }
+        '403': { $ref: '#/components/responses/EnvelopeError' }
+        '422': { $ref: '#/components/responses/EnvelopeError' }
+        '429': { $ref: '#/components/responses/EnvelopeError' }
+  /heartbeat:
+    post:
+      tags: [connection]
+      operationId: heartbeat
+      summary: نبضة دورية — ترجع حالة التثبيت والفواصل ورمز الترخيص إن تغيّر والأوامر المعلقة
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HeartbeatRequest'
+      responses:
+        '200':
+          description: سُجلت النبضة — data يحمل الحالة
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/HeartbeatData'
+        '400': { $ref: '#/components/responses/EnvelopeError' }
+        '401': { $ref: '#/components/responses/EnvelopeError' }
+        '403': { $ref: '#/components/responses/EnvelopeError' }
+        '409': { $ref: '#/components/responses/EnvelopeError' }
+        '422': { $ref: '#/components/responses/EnvelopeError' }
+        '429': { $ref: '#/components/responses/EnvelopeError' }
+  /license:
+    get:
+      tags: [license]
+      operationId: fetchLicense
+      summary: جلب أحدث ترخيص موقّع (Signed License Token) والمفتاح العام المطابق
+      responses:
+        '200':
+          description: الرمز الموقّع بأي حالة غير مسودة — القرار المحلي لدى Connector
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LicenseData'
+        '403':
+          description: لا ترخيص موقّع (LICENSE_EXPIRED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '401': { $ref: '#/components/responses/EnvelopeError' }
+  /commands:
+    get:
+      tags: [commands]
+      operationId: pollCommands
+      summary: سحب الأوامر المعلقة (≤ 10، الأقدم أولاً) — أول سحب يحول pending إلى delivered
+      responses:
+        '200':
+          description: قائمة الأوامر (قد تكون فارغة)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          commands:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/Command'
+        '401': { $ref: '#/components/responses/EnvelopeError' }
+        '403': { $ref: '#/components/responses/EnvelopeError' }
+  /commands/{commandId}/result:
+    post:
+      tags: [commands]
+      operationId: reportCommandResult
+      summary: تقرير نتيجة أمر — Idempotent (أمر نهائي يعيد حالته دون ازدواج)
+      parameters:
+        - name: commandId
+          in: path
+          required: true
+          schema: { type: string, minLength: 10, maxLength: 40 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandResultRequest'
+      responses:
+        '200':
+          description: الحالة النهائية — idempotent_replay يوضح إن كانت إعادة تقرير
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          command: { $ref: '#/components/schemas/CommandState' }
+                          idempotent_replay: { type: boolean }
+        '404': { $ref: '#/components/responses/EnvelopeError' }
+        '409': { $ref: '#/components/responses/EnvelopeError' }
+        '422': { $ref: '#/components/responses/EnvelopeError' }
 components:
+  securitySchemes:
+    SccSignature:
+      type: apiKey
+      in: header
+      description: >
+        مجموعة ترويسات X-SCC-Key-Id / X-SCC-Timestamp / X-SCC-Nonce / X-SCC-Signature
+        (HMAC-SHA256 على METHOD\nPATH\nTIMESTAMP\nNONCE\nSHA256HEX(BODY)) — وX-SCC-Idempotency-Key
+        اختياري للعمليات المغيرة للحالة. لا يمكن تمثيلها كمخطط OpenAPI واحد؛
+        راجع CONNECTOR_PROTOCOL.md §3.
+  responses:
+    EnvelopeError:
+      description: غلاف خطأ موحد بالكود الثابت وحالة HTTP الموثقة
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Envelope'
   schemas:
     Envelope:
       type: object
@@ -19,59 +185,165 @@ components:
           type: boolean
         data: {}
         error:
-          type: [object, "null"]
-          properties:
-            code:
-              type: string
-              description: "مثل: INVALID_SIGNATURE, REPLAY_DETECTED, CLOCK_SKEW, INSTALLATION_SUSPENDED, LICENSE_EXPIRED, DEVICE_BLOCKED, RATE_LIMITED"
-            message:
-              type: string
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [code, message]
+              properties:
+                code:
+                  type: string
+                  description: >
+                    INVALID_SIGNATURE, CREDENTIAL_UNUSABLE, REPLAY_DETECTED, CLOCK_SKEW,
+                    MISSING_HEADERS, INSTALLATION_SUSPENDED, LICENSE_EXPIRED, DEVICE_BLOCKED,
+                    DEVICE_LIMIT_REACHED, FEATURE_NOT_ENABLED, RATE_LIMITED, VALIDATION_ERROR,
+                    NOT_FOUND, IDEMPOTENCY_CONFLICT, COMMAND_EXPIRED, INTERNAL_ERROR
+                message:
+                  type: string
+                details:
+                  type: object
+                  description: بيانات اختيارية (مثل حقول التحقق)
         server_time:
           type: string
           format: date-time
           description: ISO-8601 UTC
     HandshakeRequest:
       type: object
+      required: [connector_version, components]
       properties:
         connector_version:
           type: string
+          maxLength: 50
         components:
           type: array
+          maxItems: 20
           items:
-            type: string
+            type: object
+            required: [name, type]
+            properties:
+              name: { type: string, maxLength: 100 }
+              type: { type: string, enum: [backend_api, web, android, ios, desktop, flutter] }
+              version: { type: string, maxLength: 50, nullable: true }
         environment:
+          type: object
+          maxProperties: 10
+          description: مفاتيح نصية محدودة — تُفلتر بقائمة مغلقة (php_version, os, os_version, hostname, app_env)
+          additionalProperties: { type: string, maxLength: 255 }
+    HandshakeData:
+      type: object
+      properties:
+        installation:
+          type: object
+          properties:
+            uid: { type: string }
+            status: { type: string, enum: [pending_activation, active, maintenance, suspended, expired, archived] }
+            activated: { type: boolean, description: true عند التفعيل الآلي لهذا الربط (§6.1) }
+        settings:
+          type: object
+          properties:
+            heartbeat_interval_sec: { type: integer }
+            offline_after_missed: { type: integer }
+            clock_skew_sec: { type: integer }
+            api_rate_limit_per_min: { type: integer }
+        license:
+          type: object
+          description: المفتاح العام النشط للتحقق من التراخيص
+          properties:
+            algorithm: { type: string, const: EdDSA }
+            kid: { type: string }
+            public_key: { type: string, description: hex خام 32 بايت }
+        commands:
+          type: object
+          properties:
+            types:
+              type: array
+              items: { type: string }
+              description: القائمة البيضاء المغلقة
+    HeartbeatRequest:
+      type: object
+      required: [health]
+      properties:
+        connector_version: { type: string, maxLength: 50, nullable: true }
+        app_version: { type: string, maxLength: 50, nullable: true }
+        health: { type: string, enum: [ok, degraded] }
+        metrics:
+          type: object
+          maxProperties: 30
+          description: مقاييس محدودة — JSON إجماليه ≤ 4KB
+        license_kid:
           type: string
-  securitySchemes:
-    ConnectorSignature:
-      type: apiKey
-      in: header
-      name: X-SCC-Key-Id
-      description: >
-        يتطلب كذلك الترويسات X-SCC-Timestamp وX-SCC-Nonce وX-SCC-Signature.
-        التوقيع: HMAC-SHA256(method + path + timestamp + nonce + sha256(body)).
-        فرق الساعة المسموح ±5 دقائق، والnonce يرفض التكرار لمدة 10 دقائق.
-paths:
-  /handshake:
-    post:
-      summary: أول ربط للـ Connector مع SCC
-      security:
-        - ConnectorSignature: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/HandshakeRequest'
-      responses:
-        '200':
-          description: غلاف الاستجابة الموحد مع إعدادات الفواصل والمفتاح العام للتحقق من التراخيص
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Envelope'
-        '401':
-          description: توقيع غير صالح أو nonce مكرر أو فرق ساعة زائد
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Envelope'
+          maxLength: 64
+          nullable: true
+          description: آخر kid معرف لدى Connector — الرمز يعاد فقط عند تغيّره
+    HeartbeatData:
+      type: object
+      properties:
+        installation:
+          type: object
+          properties:
+            uid: { type: string }
+            status: { type: string }
+            connection_status: { type: string, enum: [never_connected, online, offline] }
+        settings:
+          type: object
+          properties:
+            heartbeat_interval_sec: { type: integer }
+            offline_after_missed: { type: integer }
+        license:
+          oneOf:
+            - type: 'null'
+            - type: object
+              properties:
+                kid: { type: string }
+                token: { type: string, description: JWS Compact EdDSA }
+                status: { type: string }
+        pending_commands:
+          type: array
+          items: { type: string }
+          description: معرفات الأوامر القابلة للسحب (السحب عبر GET /commands)
+        available_updates:
+          type: array
+          items: {}
+          description: فارغة في v1 — نطاق M9
+        activated_on_heartbeat: { type: boolean }
+    LicenseData:
+      type: object
+      properties:
+        license:
+          type: object
+          properties:
+            kid: { type: string }
+            token: { type: string, description: JWS Compact — المحتوى وفق مواصفات البناء §7.5 }
+            status: { type: string, description: حالة إدارية — القرار النهائي محلي }
+            starts_at: { type: string, format: date-time }
+            ends_at: { type: string, format: date-time }
+            grace_period_days: { type: integer }
+            license_version: { type: integer }
+        public_key:
+          type: string
+          description: hex — مطابق لـ kid الرمز (دعم التدوير)
+    Command:
+      type: object
+      properties:
+        id: { type: string }
+        type:
+          type: string
+          enum: [refresh_license, send_diagnostics_snapshot, enter_maintenance, exit_maintenance, check_for_update, revoke_local_credentials, end_support_session]
+        payload: { type: object, nullable: true }
+        status: { type: string, enum: [delivered] }
+        created_at: { type: string, format: date-time }
+    CommandState:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string }
+        status: { type: string, enum: [pending, delivered, succeeded, failed, expired] }
+        result_at: { type: string, format: date-time, nullable: true }
+    CommandResultRequest:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [succeeded, failed] }
+        result:
+          type: object
+          maxProperties: 20
+          description: تفاصيل مختصرة ≤ 4KB — بيانات وصفية فقط

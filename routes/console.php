@@ -1,5 +1,7 @@
 <?php
 
+use App\Connector\Actions\CleanupConnectorDataAction;
+use App\Connector\Actions\DetectOfflineInstallationsAction;
 use App\Modules\Licensing\Actions\EvaluateLicenseStatusAction;
 use App\Modules\Licensing\Models\License;
 use App\Modules\Subscriptions\Actions\EvaluateSubscriptionStatusAction;
@@ -7,6 +9,21 @@ use App\Modules\Subscriptions\Models\Subscription;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+
+// اكتشاف الانقطاع كل دقيقة (خطة التنفيذ §4.10/§11، مواصفات البناء §6.5):
+// التحوّل online → offline يُسجل مرة واحدة لكل تحول في connection_status_history.
+Schedule::call(fn (): array => app(DetectOfflineInstallationsAction::class)())
+    ->everyMinute()
+    ->name('connector.offline-detection')
+    ->withoutOverlapping();
+
+// تنظيف بيانات القناة يومياً (خطة التنفيذ §11): nonces، idempotency،
+// heartbeats وفق الاحتفاظ، تاريخ الاتصال بعد سنتين، وأوامر تجاوزت مهلتها → expired.
+Schedule::call(fn (): array => app(CleanupConnectorDataAction::class)())
+    ->daily()
+    ->name('connector.cleanup')
+    ->onOneServer()
+    ->withoutOverlapping();
 
 // فحص انتهاء التراخيص يوميًا (خطة التنفيذ §11): انتقالات السماح/الانتهاء
 // والتنبيهات عند عتبات 30/14/7/1 يومًا — كل الانتقالات آلية عبر Actions فقط.
