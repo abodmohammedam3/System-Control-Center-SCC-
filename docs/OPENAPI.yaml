@@ -276,6 +276,117 @@ paths:
         '404': { $ref: '#/components/responses/EnvelopeError' }
         '401': { $ref: '#/components/responses/EnvelopeError' }
         '422': { $ref: '#/components/responses/EnvelopeError' }
+
+  /support/session/{sessionId}:
+    get:
+      tags: [support]
+      operationId: getSupportSession
+      summary: حالة جلسة الدعم وصلاحياتها المتبقية وهوية الموظف — M8 (§7.3/§7.6، FR-SUP-008)
+      description: >
+        الجلسة حصراً لتثبيت الاعتماد المصادق — جلسة تثبيت آخر NOT_FOUND بلا كشف.
+        جلسة تجاوزت مدتها تُنهى آلياً قبل إعلان الحالة (تنتهي تلقائياً). الرمز
+        المستقل قصير العمر يظهر أثناء النشاط حصراً عبر القناة المصادقة.
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9]{10,40}$' }
+      responses:
+        '200':
+          description: حالة الجلسة
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          session:
+                            type: object
+                            properties:
+                              id: { type: string }
+                              status: { type: string, enum: [requested, awaiting_approval, approved, active, ended, rejected, expired, cancelled, terminated] }
+                              agent:
+                                type: object
+                                properties:
+                                  name: { type: string, nullable: true, description: هوية الموظف تُعرض داخل النظام المستهدف (FR-SUP-008) }
+                              scopes: { type: array, items: { type: string, enum: [view_status, view_logs_redacted, manage_devices, toggle_maintenance, manage_features] } }
+                              reason: { type: string }
+                              started_at: { type: string, nullable: true }
+                              expires_at: { type: string, nullable: true }
+                              remaining_seconds: { type: integer, nullable: true }
+                              session_token: { type: string, nullable: true, description: الرمز المستقل قصير العمر — أثناء النشاط حصراً }
+        '404': { $ref: '#/components/responses/EnvelopeError' }
+        '401': { $ref: '#/components/responses/EnvelopeError' }
+
+  /support/session/{sessionId}/events:
+    post:
+      tags: [support]
+      operationId: reportSupportEvent
+      summary: تسجيل عملية منفذة أثناء جلسة دعم — فرض الـ Scopes خادمياً — Idempotent — M8 (§7.3/§7.6)
+      description: >
+        نوع الحدث من القائمة المغلقة لكل Scope؛ والنطاق يجب أن يغطيه Scopes الجلسة
+        حصراً — وإلا SUPPORT_SCOPE_NOT_ALLOWED (403). جلسة غير نشطة → SESSION_NOT_ACTIVE
+        (409). كل حدث صالح يخزن في support_events ويُسجل في audit_logs بربط support_session_id.
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9]{10,40}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type]
+              properties:
+                type:
+                  type: string
+                  enum: [status.viewed, logs.viewed, device.unregistered, device.blocked, maintenance.entered, maintenance.exited, feature.enabled, feature.disabled]
+                detail:
+                  type: object
+                  maxProperties: 12
+                  description: بيانات وصفية فقط ≤ 1KB — لا محتوى سجلات ولا بيانات تشغيلية
+                  additionalProperties: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: الحدث المسجل
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          event:
+                            type: object
+                            properties:
+                              id: { type: string }
+                              type: { type: string }
+                              scope: { type: string }
+                              occurred_at: { type: string }
+        '403':
+          description: SUPPORT_SCOPE_NOT_ALLOWED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '409':
+          description: SESSION_NOT_ACTIVE — الجلسة انتهت أو أنهيت أو أُنهيت إدارياً
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '404': { $ref: '#/components/responses/EnvelopeError' }
+        '401': { $ref: '#/components/responses/EnvelopeError' }
+        '422': { $ref: '#/components/responses/EnvelopeError' }
 components:
   securitySchemes:
     SccSignature:

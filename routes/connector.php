@@ -5,6 +5,7 @@ use App\Connector\Http\Controllers\DevicesController;
 use App\Connector\Http\Controllers\HandshakeController;
 use App\Connector\Http\Controllers\HeartbeatController;
 use App\Connector\Http\Controllers\LicenseController;
+use App\Connector\Http\Controllers\SupportSessionsController;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -44,4 +45,15 @@ Route::prefix('api/connector/v1')
             ->middleware('connector.idempotency')
             ->where('commandId', '[A-Za-z0-9]{10,40}')
             ->name('connector.commands.result');
+
+        // جلسات الدعم — M8 (مواصفات البناء §7.3): حالة الجلسة وصلاحياتها وهوية
+        // الموظف (FR-SUP-008)، وتسجيل أحداث الجلسة مع فرض الـ Scopes خادمياً.
+        Route::get('/support/session/{sessionId}', [SupportSessionsController::class, 'show'])
+            ->where('sessionId', '[A-Za-z0-9]{10,40}')
+            ->name('connector.support.show');
+
+        Route::post('/support/session/{sessionId}/events', [SupportSessionsController::class, 'events'])
+            ->middleware('connector.idempotency')
+            ->where('sessionId', '[A-Za-z0-9]{10,40}')
+            ->name('connector.support.events');
     });

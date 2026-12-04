@@ -28,6 +28,8 @@ return [
             'support_session_default_min' => ['type' => 'integer', 'min' => 15, 'max' => 480],
             'support_session_max_min' => ['type' => 'integer', 'min' => 15, 'max' => 480],
             'support_approval_ttl_hours' => ['type' => 'integer', 'min' => 1, 'max' => 168],
+            // التفويض المسبق لجلسات الدعم — معطّل افتراضياً (مواصفات البناء §3، M8)
+            'support_preauthorization_enabled' => ['type' => 'boolean'],
             'expiry_alert_days' => ['type' => 'array'],
             'api_rate_limit_per_min' => ['type' => 'integer', 'min' => 1, 'max' => 10000],
             'clock_skew_sec' => ['type' => 'integer', 'min' => 30, 'max' => 3600],

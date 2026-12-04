@@ -73,6 +73,12 @@
             @can('devices.view')
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('devices.*') ? 'active' : '' }}" href="{{ route('devices.index') }}">{{ __('devices.nav.devices') }}</a></li>
             @endcan
+            @canany(['support.view', 'support.request'])
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('support.sessions.*') ? 'active' : '' }}" href="{{ route('support.sessions.index') }}">{{ __('support.nav.sessions') }}</a></li>
+            @endcanany
+            @can('support.authorizations.manage')
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('support.authorizations.*') ? 'active' : '' }}" href="{{ route('support.authorizations.index') }}">{{ __('support.nav.authorizations') }}</a></li>
+            @endcan
             @can('licenses.view')
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('licenses.*') ? 'active' : '' }}" href="{{ route('licenses.index') }}">{{ __('licensing.nav.licenses') }}</a></li>
             @endcan

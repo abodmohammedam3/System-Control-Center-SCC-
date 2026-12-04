@@ -26,6 +26,9 @@ use App\Modules\Products\Http\Controllers\ProductController;
 use App\Modules\Products\Http\Controllers\ProductFeatureController;
 use App\Modules\Settings\Http\Controllers\SettingsController;
 use App\Modules\Subscriptions\Http\Controllers\SubscriptionController;
+use App\Modules\Support\Http\Controllers\SupportApprovalController;
+use App\Modules\Support\Http\Controllers\SupportAuthorizationController;
+use App\Modules\Support\Http\Controllers\SupportSessionController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -39,6 +42,17 @@ Route::middleware('guest')->group(function (): void {
 Route::post('/login', [LoginController::class, 'store'])
     ->middleware('throttle:login')
     ->name('login.attempt');
+
+// مسار الموافقة العام — M8 (خطة التنفيذ §4.12؛ مواصفات البناء §7.6): رابط موقّع
+// أحادي الاستخدام لجهة اتصال العميل دون حساب دخول، خارج وسيط الإدارة بالكامل.
+// التحقق المزدوج: توقيع signed + رمز عشوائي يستهلك ذرياً (DecideSessionApprovalAction).
+Route::get('/support/approval/{session}/{token}', [SupportApprovalController::class, 'show'])
+    ->middleware(['signed', 'throttle:10,1'])
+    ->name('support.approval.show');
+
+Route::post('/support/approval/{session}/{token}', [SupportApprovalController::class, 'decide'])
+    ->middleware(['signed', 'throttle:10,1'])
+    ->name('support.approval.decide');
 
 Route::post('/logout', [LoginController::class, 'destroy'])
     ->middleware('auth')
@@ -265,6 +279,54 @@ Route::middleware(['auth', 'user.active', 'iam.session'])->group(function (): vo
     Route::post('/devices/{device}/unblock', [DeviceController::class, 'unblock'])
         ->middleware('permission:devices.unblock')
         ->name('devices.unblock');
+
+    // الدعم الفني عن بُعد (M8) — جلسات الدعم: الطلب، المراقبة الحية، البدء، الإنهاء
+    // اليدوي، والإلغاء — كل الانتقالات عبر Actions (خطة التنفيذ §4.12/§8-M8، §9.2)
+    Route::get('/support/sessions', [SupportSessionController::class, 'index'])
+        ->middleware('permission:support.view')
+        ->name('support.sessions.index');
+
+    Route::get('/support/sessions/create', [SupportSessionController::class, 'create'])
+        ->middleware('permission:support.request')
+        ->name('support.sessions.create');
+
+    Route::post('/support/sessions', [SupportSessionController::class, 'store'])
+        ->middleware('permission:support.request')
+        ->name('support.sessions.store');
+
+    Route::get('/support/sessions/{session}', [SupportSessionController::class, 'show'])
+        ->middleware('permission:support.view')
+        ->name('support.sessions.show');
+
+    Route::post('/support/sessions/{session}/start', [SupportSessionController::class, 'start'])
+        ->middleware('permission:support.request')
+        ->name('support.sessions.start');
+
+    Route::post('/support/sessions/{session}/cancel', [SupportSessionController::class, 'cancel'])
+        ->middleware('permission:support.request')
+        ->name('support.sessions.cancel');
+
+    Route::post('/support/sessions/{session}/end', [SupportSessionController::class, 'end'])
+        ->middleware('permission:support.request')
+        ->name('support.sessions.end');
+
+    Route::post('/support/sessions/{session}/terminate', [SupportSessionController::class, 'terminate'])
+        ->middleware('permission:support.terminate')
+        ->name('support.sessions.terminate');
+
+    // التفويضات المسبقة (M8) — معطّلة افتراضياً؛ الإدارة عبر support.authorizations.manage
+    // لمدير العمليات حصراً (لا لموظف الدعم — ADR-023)
+    Route::get('/support/authorizations', [SupportAuthorizationController::class, 'index'])
+        ->middleware('permission:support.authorizations.manage')
+        ->name('support.authorizations.index');
+
+    Route::post('/support/authorizations', [SupportAuthorizationController::class, 'store'])
+        ->middleware('permission:support.authorizations.manage')
+        ->name('support.authorizations.store');
+
+    Route::post('/support/authorizations/{authorization}/revoke', [SupportAuthorizationController::class, 'revoke'])
+        ->middleware('permission:support.authorizations.manage')
+        ->name('support.authorizations.revoke');
 
     // اعتمادات التثبيت (M3) — السر يعرض مرة واحدة عند الإنشاء/التدوير فقط
     Route::get('/installations/{installation}/credentials/create', [InstallationCredentialController::class, 'create'])

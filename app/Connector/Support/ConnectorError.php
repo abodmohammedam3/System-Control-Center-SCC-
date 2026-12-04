@@ -24,6 +24,8 @@ enum ConnectorError: string
     case NotFound = 'NOT_FOUND'; // [+]
     case IdempotencyConflict = 'IDEMPOTENCY_CONFLICT'; // [+]
     case CommandExpired = 'COMMAND_EXPIRED'; // [+]
+    case SessionNotActive = 'SESSION_NOT_ACTIVE'; // [+ M8]
+    case SupportScopeNotAllowed = 'SUPPORT_SCOPE_NOT_ALLOWED'; // [+ M8]
     case InternalError = 'INTERNAL_ERROR'; // [+]
 
     /** حالة HTTP المقابلة للكود — موثقة في OPENAPI.yaml. */
@@ -32,9 +34,9 @@ enum ConnectorError: string
         return match ($this) {
             self::InvalidSignature, self::CredentialUnusable => 401,
             self::ClockSkew, self::MissingHeaders => 400,
-            self::ReplayDetected, self::IdempotencyConflict, self::CommandExpired => 409,
-            self::InstallationSuspended, self::LicenseExpired,
-            self::DeviceBlocked, self::DeviceLimitReached, self::FeatureNotEnabled => 403,
+            self::ReplayDetected, self::IdempotencyConflict, self::CommandExpired, self::SessionNotActive => 409,
+            self::InstallationSuspended, self::LicenseExpired, self::DeviceBlocked,
+            self::DeviceLimitReached, self::FeatureNotEnabled, self::SupportScopeNotAllowed => 403,
             self::RateLimited => 429,
             self::ValidationError => 422,
             self::NotFound => 404,

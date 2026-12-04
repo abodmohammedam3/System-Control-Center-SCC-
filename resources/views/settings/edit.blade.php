@@ -20,6 +20,16 @@
                                 @if (($definition['type'] ?? 'integer') === 'array')
                                     <input type="text" name="settings[{{ $key }}]" value="{{ old('settings.'.$key, implode(',', (array) ($values[$key] ?? []))) }}" class="form-control @error('settings.'.$key) is-invalid @enderror">
                                     <div class="form-text">قيم مفصولة بفواصل، مثل: 30,14,7,1</div>
+                                @elseif (($definition['type'] ?? 'integer') === 'boolean')
+                                    {{-- M8: مفاتيح التفعيل/التعطيل — قيمة 1/0 من checkboxes --}}
+                                    <input type="hidden" name="settings[{{ $key }}]" value="0">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" value="1" name="settings[{{ $key }}]"
+                                            @checked((bool) old('settings.'.$key, (bool) ($values[$key] ?? false)))
+                                            id="setting_{{ $key }}">
+                                        <label class="form-check-label small" for="setting_{{ $key }}">{{ ($values[$key] ?? false) ? __('common.enabled') : __('common.disabled_label') }}</label>
+                                    </div>
+                                    <div class="form-text">تفعيل/تعطيل بقرار صريح — يفرض خادمياً في الـ Actions.</div>
                                 @elseif (($definition['type'] ?? 'integer') === 'string')
                                     <input type="text" name="settings[{{ $key }}]" value="{{ old('settings.'.$key, $values[$key] ?? '') }}" maxlength="{{ $definition['max'] ?? null }}" class="form-control @error('settings.'.$key) is-invalid @enderror">
                                     <div class="form-text">نص حر @if (isset($definition['max']))— الحد الأقصى {{ $definition['max'] }} حرفاً@endif</div>

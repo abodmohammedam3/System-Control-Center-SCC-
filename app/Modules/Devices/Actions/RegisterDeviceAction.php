@@ -2,13 +2,13 @@
 
 namespace App\Modules\Devices\Actions;
 
+use App\Connector\Support\ConnectorError;
+use App\Connector\Support\ConnectorException;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Devices\Models\Device;
 use App\Modules\Devices\Services\DeviceLimitsService;
 use App\Modules\Installations\Models\Installation;
 use App\Modules\Licensing\Models\License;
-use App\Connector\Support\ConnectorError;
-use App\Connector\Support\ConnectorException;
 use Illuminate\Support\Facades\DB;
 
 /**

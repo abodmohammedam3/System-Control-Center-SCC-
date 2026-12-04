@@ -9,6 +9,7 @@ use App\Modules\Installations\Models\InstallationCredential;
 use App\Modules\Licensing\Models\License;
 use Database\Factories\LicenseFactory;
 use Illuminate\Support\Carbon;
+use Illuminate\Testing\TestResponse;
 use Tests\Concerns\SignsConnectorRequests;
 use Tests\TestCase;
 
@@ -54,7 +55,7 @@ final class DevicesEndpointTest extends TestCase
         ], $overrides);
     }
 
-    private function postDevice(string $path, array $payload, ?string $idempotencyKey = null): \Illuminate\Testing\TestResponse
+    private function postDevice(string $path, array $payload, ?string $idempotencyKey = null): TestResponse
     {
         $body = $this->connectorBody($payload);
         $headers = $this->signedHeaders($this->credential, 'POST', $path, $body);

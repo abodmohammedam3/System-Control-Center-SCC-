@@ -180,6 +180,21 @@
 
 أعمدة M6 على `installations`: `connection_status` (مشتق، مفهرس), `last_heartbeat_at`, `last_seen_ip`, `connector_version`, `connector_components` JSON, `environment_meta` JSON, `handshake_at`.
 
-من مجال §5.6: `devices` منشأة فعلياً في M7 (SCC-ADR-022)؛ المؤجل: `alerts` (M10 وفق §8-M10)، وجداول الدعم والتحديث إلى M8/M9.
+من مجال §5.6: `devices` منشأة فعلياً في M7 (SCC-ADR-022)؛ المؤجل: `alerts` (M10 وفق §8-M10)، وجداول التحديث إلى M9.
 
 علاقات M6: Installation 1—N Heartbeat؛ Installation 1—N ConnectionStatusHistory؛ Installation 1—N ConnectorCommand؛ ConnectorCommand N—1 User (created_by، users.id داخلي bigint — ADR-019).
+
+## 6. جداول M8 المنشأة فعلياً (الدعم الفني — SCC-ADR-023)
+
+| الجدول | الحقول الأساسية | ملاحظات |
+|---|---|---|
+| `support_sessions` | id (ULID), installation_id FK, requested_by FK users, agent_id FK users, status (آلة §6.4), scopes JSON, reason, requested_duration_min, approved_via (approval_link/preauthorization), support_authorization_id FK nullable, approved_at, approval_deadline_at, session_token_encrypted (مشفر — Laravel Crypt), started_at, expires_at, ended_at, ended_by FK users nullable, ended_reason | فهرس `(installation_id, status)` و`(status, expires_at)` و`approval_deadline_at` — المراقبة الحية والانتهاء المجدول كل دقيقة |
+| `support_approval_tokens` | id (ULID), session_id FK (cascade), token_hash unique (SHA-256 — الخام لا يخزن إطلاقاً §10), expires_at, consumed_at, consumed_ip, decision (approved/rejected) | الاستهلاك الذري بتحديث شرطي `consumed_at IS NULL` — أحادي الاستخدام بغض النظر عن سباق القرارين؛ صلاحية الرابط = support_approval_ttl_hours |
+| `support_authorizations` | id (ULID), installation_id FK, scopes JSON, valid_until, created_by_customer_ref, notes, created_by FK users, revoked_at, revoked_by FK users nullable, revoke_reason | التفويض المسبق معطّل افتراضياً (إعداد support_preauthorization_enabled=false)؛ فهرس `(installation_id, revoked_at)` |
+| `support_events` | id (ULID), session_id FK (cascade), type (القائمة المغلقة لكل Scope), scope, detail JSON ≤ 1KB, source (connector), occurred_at | كل حدث يُسجل أيضاً في audit_logs بـ support_session_id؛ فهرس `(session_id, occurred_at)` |
+
+تغيير M8 على `audit_logs`: عمود `support_session_id` من unsignedBigInteger إلى `string(26)` ليتسع لمعرفات ULID — كل قيمه null قبل M8 فالتحويل آمن.
+
+علاقات M8: Installation 1—N SupportSession؛ Installation 1—N SupportAuthorization؛ SupportSession 1—N SupportEvent؛ SupportSession 1—1 SupportApprovalToken؛ SupportSession N—1 SupportAuthorization (عند الاستخدام)؛ SupportSession/SupportEvent مرتبطة بأحداث Audit عبر support_session_id.
+
+من مجال §5.7: `update_approvals` و`update_reports` إلى M9 (نطاق M9 وفق §8-M9).

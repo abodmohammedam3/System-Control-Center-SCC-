@@ -77,6 +77,26 @@ class SccConnectorClient
         );
     }
 
+    /** حالة جلسة الدعم وصلاحياتها المتبقية وهوية الموظف — M8 (مواصفات البناء §7.3/§7.6). */
+    public function supportSession(string $sessionId): array
+    {
+        return $this->send('GET', '/support/session/'.$sessionId);
+    }
+
+    /** تسجيل حدث منفذ أثناء جلسة الدعم — الفحص النهائي للـ Scopes خادمي في SCC. */
+    public function reportSupportEvent(string $sessionId, string $type, ?array $detail = null, ?string $idempotencyKey = null): array
+    {
+        return $this->send(
+            'POST',
+            "/support/session/{$sessionId}/events",
+            array_filter([
+                'type' => $type,
+                'detail' => $detail,
+            ], fn ($value) => $value !== null),
+            idempotencyKey: $idempotencyKey,
+        );
+    }
+
     /**
      * إرسال موقّع واحد — يستخدم طبقة النقل المعرفة أو Laravel HTTP client.
      *

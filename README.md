@@ -14,9 +14,9 @@ SCC مستقل عن أنظمة العملاء — الاتصال دائمًا Ou
 | M3 | Installations / Deployments / Credentials | تمت — بانتظار موافقة الرفع |
 | M4 | Licensing / Subscriptions / Features (توقيع Ed25519، تحقق محلي، سماح 7 أيام، تجاوزات الميزات) | تمت — بانتظار موافقة الرفع |
 | M5 | Billing / Invoices / Payments (خطط وأسعار، فواتير ببنودها، توزيع الدفعات، العكس الموثق، تقارير التحصيل) | تمت — بانتظار موافقة الرفع |
-| M6 | Connector API / Signature / Heartbeat | لم تبدأ |
-| M7 | Device Management | لم تبدأ |
-| M8 | Remote Support / Approval | لم تبدأ |
+| M6 | Connector API / Signature / Heartbeat (HMAC وNonce وIdempotency، اكتشاف الانقطاع، حزمة scc-connector-laravel، Demo App) | تمت — بانتظار موافقة الرفع |
+| M7 | Device Management (تسجيل وفحص وإلغاء وحظر، حدود max_devices، فلاتر وسجل عمليات) | تمت — بانتظار موافقة الرفع |
+| M8 | Remote Support / Approval (طلب جلسة، رابط موافقة موقّع أحادي الاستخدام، تفويض مسبق معطّل افتراضياً، Scopes مغلقة، انتهاء تلقائي، أحداث الدعم، نقاط القناة §7.3) | تمت — بانتظار موافقة الرفع |
 | M9 | Releases / Updates / Approval | لم تبدأ |
 | M10 | Monitoring / Alerts / Dashboard | لم تبدأ |
 | M11 | Tenant Isolation / Database Strategies | لم تبدأ |

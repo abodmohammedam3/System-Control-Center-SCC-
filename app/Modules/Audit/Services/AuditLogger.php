@@ -40,7 +40,7 @@ final class AuditLogger
         ?array $context = null,
         ?string $ip = null,
         ?string $userAgent = null,
-        ?int $supportSessionId = null,
+        ?string $supportSessionId = null,
         ?User $actorOverride = null,
     ): AuditLog {
         $actor = $actorOverride ?? Auth::user();
@@ -72,6 +72,7 @@ final class AuditLogger
      * تسجيل أحداث Connector — الممثل نوعه connector (§5): الهوية النظامية للتثبيت
      * تُحمل عبر entity (Installation + ULID) والسياق، بينما actor_id يبقى null
      * لأن العمود عددي لمستخدمي SCC. لا تمر عبر هنا أسرار ولا رموز كاملة.
+     * $supportSessionId يربط أحداث جلسات الدعم بسجلها في Audit (§4.14، §7.6).
      */
     public static function logConnector(
         string $action,
@@ -80,13 +81,14 @@ final class AuditLogger
         ?array $oldValues = null,
         ?array $newValues = null,
         ?array $context = null,
+        ?string $supportSessionId = null,
     ): AuditLog {
-        return DB::transaction(function () use ($action, $entityType, $entityId, $oldValues, $newValues, $context): AuditLog {
+        return DB::transaction(function () use ($action, $entityType, $entityId, $oldValues, $newValues, $context, $supportSessionId): AuditLog {
             return AuditLog::query()->create([
                 'occurred_at' => now(),
                 'actor_type' => 'connector',
                 'actor_id' => null,
-                'support_session_id' => null,
+                'support_session_id' => $supportSessionId,
                 'action' => $action,
                 'entity_type' => $entityType,
                 'entity_id' => $entityId,

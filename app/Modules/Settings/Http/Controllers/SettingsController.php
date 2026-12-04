@@ -48,6 +48,20 @@ final class SettingsController
 
     private function validateValue(string $key, mixed $value, array $definition): mixed
     {
+        // مفاتيح التفعيل/التعطيل — M8 (مثل: support_preauthorization_enabled)
+        // الواجهة تُرسل 1/0 عبر checkbox مع hidden fallback
+        if (($definition['type'] ?? 'integer') === 'boolean') {
+            $bool = in_array($value, [true, 1, '1', 'true', 'on'], true);
+
+            if (! $bool && ! in_array($value, [false, 0, '0', 'false', 'off', null, ''], true)) {
+                throw ValidationException::withMessages([
+                    "settings.{$key}" => __('settings.must_be_boolean', ['key' => $key]),
+                ]);
+            }
+
+            return $bool;
+        }
+
         // نص حر مع حد أقصى للطول (مثل: billing_default_currency) — M5
         if (($definition['type'] ?? 'integer') === 'string') {
             $stringValue = trim((string) $value);

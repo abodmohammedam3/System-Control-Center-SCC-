@@ -4,9 +4,9 @@ namespace App\Modules\Devices\Services;
 
 use App\Connector\Support\ConnectorError;
 use App\Connector\Support\ConnectorException;
+use App\Modules\Devices\Models\Device;
 use App\Modules\Installations\Models\Installation;
 use App\Modules\Licensing\Models\License;
-use App\Modules\Devices\Models\Device;
 use Illuminate\Support\Carbon;
 
 /**

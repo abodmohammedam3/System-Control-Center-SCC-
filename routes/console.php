@@ -6,6 +6,7 @@ use App\Modules\Licensing\Actions\EvaluateLicenseStatusAction;
 use App\Modules\Licensing\Models\License;
 use App\Modules\Subscriptions\Actions\EvaluateSubscriptionStatusAction;
 use App\Modules\Subscriptions\Models\Subscription;
+use App\Modules\Support\Actions\ExpireSupportSessionsAction;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -48,6 +49,14 @@ Schedule::call(function (): void {
             }
         });
 })->daily()->name('subscriptions.daily-evaluation')->onOneServer()->withoutOverlapping();
+
+// انتهاء جلسات الدعم تلقائياً كل دقيقة — M8 (خطة التنفيذ §8-M8: انتهاء تلقائي؛ §11):
+// طلبات لم يُقرر فيها خلال مهلة الرابط → expired، ومعتمدة لم تبدأ خلال المهلة →
+// expired، ونشطة تجاوزت مدتها → ended مع أمر end_support_session للنظام المستهدف.
+Schedule::call(fn (): array => app(ExpireSupportSessionsAction::class)())
+    ->everyMinute()
+    ->name('support.auto-expiry')
+    ->withoutOverlapping();
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

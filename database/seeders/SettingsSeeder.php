@@ -18,6 +18,8 @@ class SettingsSeeder extends Seeder
         'support_session_default_min' => 60,
         'support_session_max_min' => 480,
         'support_approval_ttl_hours' => 24,
+        // التفويض المسبق معطّل افتراضياً (مواصفات البناء §3) — يفعّل بقرار صريح عبر الإعدادات
+        'support_preauthorization_enabled' => false,
         'expiry_alert_days' => [30, 14, 7, 1],
         'api_rate_limit_per_min' => 60,
         'clock_skew_sec' => 300,

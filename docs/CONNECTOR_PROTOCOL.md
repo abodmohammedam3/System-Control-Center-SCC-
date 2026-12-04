@@ -69,11 +69,34 @@ signature = HMAC-SHA256(secret, message)   # hex صغيرة
 | POST /devices/check | فحص خادمي قبل السماح بالاستخدام: active → مسموح ويحدّث last_seen؛ blocked → `DEVICE_BLOCKED` مع تسجيل المحاولة؛ غير مسجل/unregistered → `NOT_FOUND` — الفحص لا يسجل تلقائياً |
 | POST /devices/unregister | إلغاء تسجيل من القناة — Idempotent (unregistered أصلاً يعيد حالته بلا انتقال)؛ blocked → `DEVICE_BLOCKED` (فك الحظر إداري حصراً)؛ لا مسح لأي بيانات جهاز (§4.11) |
 
-نقاط الأجهزة (`/devices/*`) منفذة في M7 (SCC-ADR-022) على نفس المصادقة؛ التحديثات (`/updates/report`) وجلسات الدعم (`/support/session/*`) تُنفَّذ في مراحلها (M9/M8) — المسار الموثق في OPENAPI يشير إليها.
+نقاط الأجهزة (`/devices/*`) منفذة في M7 (SCC-ADR-022) وجلسات الدعم (`/support/session/*`) في M8 (SCC-ADR-023) على نفس المصادقة؛ التحديثات (`/updates/report`) تُنفَّذ في مرحلتها (M9) — المسار الموثق في OPENAPI يشير إليها.
+
+## 4.1 نقاط جلسات الدعم (M8 — SCC-ADR-023)
+
+| الطريقة والمسار | الوظيفة |
+|---|---|
+| GET /support/session/{sessionId} | حالة الجلسة وصلاحياتها المتبقية وهوية الموظف للعرض داخل النظام المستهدف (FR-SUP-008)، والرمز المستقل قصير العمر أثناء النشاط حصراً. الجلسة حصراً لتثبيت الاعتماد المصادق — غير ذلك NOT_FOUND. الجلسة التي تجاوزت مدتها تُنهى آلياً فوراً ثم تعاد بحالة ended |
+| POST /support/session/{sessionId}/events | تسجيل العمليات المنفذة أثناء الجلسة — Idempotent خلف X-SCC-Idempotency-Key. نوع الحدث من القائمة المغلقة لكل Scope، والنطاق يجب أن يغطيه Scopes الجلسة — وإلا `SUPPORT_SCOPE_NOT_ALLOWED` (403)؛ جلسة غير نشطة `SESSION_NOT_ACTIVE` (409) مع تطبيق الانتهاء التلقائي إذا سبق انتهاء المدة |
+
+الأنواع المغلقة لأحداث الدعم لكل Scope (§7.6):
+
+| Scope | أنواع الأحداث المسموحة |
+|---|---|
+| view_status | `status.viewed` |
+| view_logs_redacted | `logs.viewed` |
+| manage_devices | `device.unregistered`, `device.blocked` |
+| toggle_maintenance | `maintenance.entered`, `maintenance.exited` |
+| manage_features | `feature.enabled`, `feature.disabled` |
+
+أكواد خطأ M8 الجديدة: `SESSION_NOT_ACTIVE` (409)، `SUPPORT_SCOPE_NOT_ALLOWED` (403) — راجع OPENAPI.yaml.
+
+كما أن حمولة استجابة `/heartbeat` تتضمن الآن `support_sessions[]` للجلسات النشطة على التثبيت (المعرف، اسم الموظف، الـ Scopes، بدء/انتهاء، المتبقي، رمز الجلسة) — يلتقطها النظام المستهدف انتهازياً لعرض هوية الموظف وفرض حدود الجلسة محلياً.
 
 ## 5. القائمة البيضاء المغلقة للأوامر (§7.4)
 
 `refresh_license`, `send_diagnostics_snapshot`, `enter_maintenance`, `exit_maintenance`, `check_for_update`, `revoke_local_credentials`, `end_support_session`.
+
+أمر `end_support_session` (M8): يصرف عند الإنهاء اليدوي الإداري للجلسة أو انتهاء مدتها تلقائياً — حمولته `{session_id, reason}` والنظام المستهدف يوقف رمز الجلسة المحلي ويتوقف عن قبول أحداثها (الرمز انتهى خادمياً أيضاً).
 
 - أي نوع آخر يُرفض في SCC عند الإنشاء خادمياً، ويتجاهله Connector عند الاستلام.
 - لا يحمل أي أمر نصاً قابلاً للتنفيذ — الحمولة بيانات وصفية ≤ 4KB.

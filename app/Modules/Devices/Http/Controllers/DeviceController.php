@@ -8,7 +8,6 @@ use App\Modules\Devices\Actions\BlockDeviceAction;
 use App\Modules\Devices\Actions\UnblockDeviceAction;
 use App\Modules\Devices\Http\Requests\DeviceReasonRequest;
 use App\Modules\Devices\Models\Device;
-use App\Modules\Installations\Models\Installation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;

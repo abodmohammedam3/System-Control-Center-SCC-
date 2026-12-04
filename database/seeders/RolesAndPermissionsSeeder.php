@@ -94,6 +94,11 @@ class RolesAndPermissionsSeeder extends Seeder
         ['name' => 'devices.unregister', 'title' => 'إلغاء تسجيل جهاز من جهة النظام', 'module' => 'devices'],
         ['name' => 'devices.block', 'title' => 'حظر جهاز بسبب إلزامي', 'module' => 'devices'],
         ['name' => 'devices.unblock', 'title' => 'فك حظر جهاز (صلاحية خاصة §6.3)', 'module' => 'devices'],
+        // صلاحيات M8 — الدعم الفني عن بُعد (خطة التنفيذ §4.12/§8-M8، مواصفات البناء §9.2)
+        ['name' => 'support.view', 'title' => 'عرض جلسات الدعم والتفويضات وسجل الأحداث', 'module' => 'support'],
+        ['name' => 'support.request', 'title' => 'طلب جلسة دعم وبدؤها وإنهاؤها وإلغاؤها', 'module' => 'support'],
+        ['name' => 'support.terminate', 'title' => 'الإنهاء اليدوي الإداري لجلسة دعم نشطة', 'module' => 'support'],
+        ['name' => 'support.authorizations.manage', 'title' => 'إنشاء وإلغاء التفويضات المسبقة', 'module' => 'support'],
     ];
 
     /**
@@ -125,6 +130,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 'monitoring.view', 'commands.view', 'commands.create',
                 // M7: الأجهزة — مدير العمليات يتولى تسجيل/إلغاء/حظر/فك حظر الأجهزة (§9.2)
                 'devices.view', 'devices.unregister', 'devices.block', 'devices.unblock',
+                // M8: الدعم الفني — الطلب والبدء والإنهاء اليدوي وإدارة التفويضات المسبقة (§9.2)
+                'support.view', 'support.request', 'support.terminate', 'support.authorizations.manage',
             ],
         ],
         'support_agent' => [
@@ -138,6 +145,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 'monitoring.view', 'commands.view',
                 // M7: الدعم يعرض الأجهزة دون أي إدارة (§9.2)
                 'devices.view',
+                // M8: الدعم يطلب جلسات الدعم ويبدأها ويحدثها وفق Scopes الجلسة فقط (§9.2)
+                'support.view', 'support.request',
             ],
         ],
         'finance_officer' => [
@@ -165,6 +174,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 'monitoring.view', 'commands.view',
                 // M7: قراءة الأجهزة فقط
                 'devices.view',
+                // M8: قراءة جلسات الدعم وسجلها فقط
+                'support.view',
             ],
         ],
     ];

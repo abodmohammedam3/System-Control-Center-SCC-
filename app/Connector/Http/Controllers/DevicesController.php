@@ -8,6 +8,8 @@ use App\Connector\Support\Envelope;
 use App\Modules\Devices\Actions\CheckDeviceAction;
 use App\Modules\Devices\Actions\RegisterDeviceAction;
 use App\Modules\Devices\Actions\UnregisterDeviceAction;
+use App\Modules\Installations\Models\Installation;
+use Illuminate\Http\JsonResponse;
 
 /**
  * نقاط الأجهزة على قناة Connector — مرحلة M7 (خطة التنفيذ §4.11/§8-M7،
@@ -24,9 +26,9 @@ final class DevicesController
         private readonly UnregisterDeviceAction $unregister,
     ) {}
 
-    public function register(DeviceRegisterRequest $request): \Illuminate\Http\JsonResponse
+    public function register(DeviceRegisterRequest $request): JsonResponse
     {
-        /** @var \App\Modules\Installations\Models\Installation $installation */
+        /** @var Installation $installation */
         $installation = $request->attributes->get('connector.installation');
         $keyId = (string) $request->attributes->get('connector.key_id');
 
@@ -45,9 +47,9 @@ final class DevicesController
         ));
     }
 
-    public function check(DeviceUidRequest $request): \Illuminate\Http\JsonResponse
+    public function check(DeviceUidRequest $request): JsonResponse
     {
-        /** @var \App\Modules\Installations\Models\Installation $installation */
+        /** @var Installation $installation */
         $installation = $request->attributes->get('connector.installation');
         $keyId = (string) $request->attributes->get('connector.key_id');
 
@@ -58,9 +60,9 @@ final class DevicesController
         ));
     }
 
-    public function unregister(DeviceUidRequest $request): \Illuminate\Http\JsonResponse
+    public function unregister(DeviceUidRequest $request): JsonResponse
     {
-        /** @var \App\Modules\Installations\Models\Installation $installation */
+        /** @var Installation $installation */
         $installation = $request->attributes->get('connector.installation');
         $keyId = (string) $request->attributes->get('connector.key_id');
 

@@ -8,6 +8,7 @@ use App\Modules\Installations\Models\Installation;
 use App\Modules\Installations\Models\InstallationCredential;
 use App\Modules\Licensing\Models\License;
 use App\Modules\Monitoring\Models\Heartbeat;
+use App\Modules\Support\Models\SupportSession;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -77,6 +78,26 @@ final class RecordHeartbeatAction
             ->limit(10)
             ->pluck('id');
 
+        // جلسات الدعم النشطة لهذا التثبيت — النظام المستهدف يلتقطها انتهازياً من
+        // النبضة (§7.6): هوية الموظف للعرض الداخلي (FR-SUP-008) ورمز الجلسة المستقل
+        // قصير العمر — يظهر عبر القناة المصادقة حصراً أثناء النشاط.
+        $activeSupportSessions = SupportSession::query()
+            ->where('installation_id', $installation->getKey())
+            ->where('status', SupportSession::STATUS_ACTIVE)
+            ->where('expires_at', '>', now())
+            ->with('agent:id,name')
+            ->get()
+            ->map(fn (SupportSession $session): array => [
+                'id' => (string) $session->getKey(),
+                'agent_name' => $session->agent?->name,
+                'scopes' => $session->scopes ?? [],
+                'started_at' => $session->started_at?->clone()->utc()->toIso8601String(),
+                'expires_at' => $session->expires_at?->clone()->utc()->toIso8601String(),
+                'remaining_seconds' => $session->remainingSeconds(),
+                'session_token' => $session->session_token_encrypted,
+            ])
+            ->all();
+
         return [
             'installation' => [
                 'uid' => $installation->uid,
@@ -89,6 +110,8 @@ final class RecordHeartbeatAction
             ],
             'license' => $licenseSection,
             'pending_commands' => $pendingCommandIds->all(),
+            // جلسات الدعم النشطة — M8 (§7.6)
+            'support_sessions' => $activeSupportSessions,
             'available_updates' => [], // نطاق M9 — القناة جاهزة والقائمة فارغة في v1
             'activated_on_heartbeat' => $activated,
         ];

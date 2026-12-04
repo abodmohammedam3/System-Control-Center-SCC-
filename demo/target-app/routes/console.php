@@ -129,6 +129,43 @@ Artisan::command('scc:loop {--times=3} {--sleep=30}', function (int $times, int 
     }
 })->purpose('حلقة نبضات متكررة لإثبات Online ثم توقف لإثبات Offline');
 
+// جلسات الدعم — M8 (مواصفات البناء §7.6): جلب حالة الجلسة وعرض Scopes المسموحة
+// وهوية الموظف داخل النظام، ثم تقرير أحداث ضمن Scopes الجلسة حصراً — أي حدث
+// خارج Scopes يرفضه SCC خادمياً (SUPPORT_SCOPE_NOT_ALLOWED).
+Artisan::command('scc:support {session_id}', function (string $session_id) use ($scc): void {
+    $response = $scc()->supportSession($session_id);
+
+    if (! $response['ok']) {
+        $this->error('Support session fetch failed: '.($response['error']['code'] ?? '?'));
+
+        return;
+    }
+
+    $session = $response['data']['session'];
+
+    $this->table(['field', 'value'], [
+        ['id', $session['id']],
+        ['status', $session['status']],
+        ['agent (FR-SUP-008)', $session['agent']['name'] ?? '-'],
+        ['scopes', implode(', ', $session['scopes'] ?: ['-'])],
+        ['expires_at', $session['expires_at'] ?? '-'],
+        ['remaining_seconds', $session['remaining_seconds'] ?? '-'],
+        ['session_token', ! empty($session['session_token']) ? 'present (short-lived)' : '-'],
+    ]);
+})->purpose('جلب حالة جلسة الدعم وعرض صلاحياتها وهوية الموظف');
+
+Artisan::command('scc:support-event {session_id} {type}', function (string $session_id, string $type) use ($scc): void {
+    $response = $scc()->reportSupportEvent($session_id, $type, ['by' => 'demo'], 'demo-'.uniqid());
+
+    if (! $response['ok']) {
+        $this->error('Event rejected: '.($response['error']['code'] ?? '?').' — '.($response['error']['message'] ?? ''));
+
+        return;
+    }
+
+    $this->info($response['data']['event']['type'].' ['.$response['data']['event']['scope'].'] recorded at '.$response['data']['event']['occurred_at']);
+})->purpose('تسجيل حدث دعم ضمن Scopes الجلسة — الأنواع الخارجية ترفض خادمياً');
+
 // مجدول اختياري — إن دعمت الاستضافة Cron/Queue (خطة التنفيذ §4.7: Heartbeat انتهازياً
 // عند طلبات التطبيق، والجدولة اختيارية إن دعمت البيئة).
 Schedule::command('scc:heartbeat')->everyFiveMinutes();
