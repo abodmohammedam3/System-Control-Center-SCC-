@@ -91,6 +91,12 @@
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('billing.payments.*') ? 'active' : '' }}" href="{{ route('billing.payments.index') }}">{{ __('billing.nav.payments') }}</a></li>
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('billing.reports.*') ? 'active' : '' }}" href="{{ route('billing.reports.index') }}">{{ __('billing.nav.reports') }}</a></li>
             @endcanany
+            @can('releases.view')
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('releases.*') ? 'active' : '' }}" href="{{ route('releases.index') }}">{{ __('releases.nav.releases') }}</a></li>
+            @endcan
+            @can('releases.view')
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('updates.*') ? 'active' : '' }}" href="{{ route('updates.index') }}">{{ __('releases.nav_updates') }}</a></li>
+            @endcan
             @can('users.view')
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}" href="{{ route('users.index') }}">{{ __('iam.nav.users') }}</a></li>
             @endcan

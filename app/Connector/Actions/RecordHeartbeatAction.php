@@ -9,6 +9,7 @@ use App\Modules\Installations\Models\InstallationCredential;
 use App\Modules\Licensing\Models\License;
 use App\Modules\Monitoring\Models\Heartbeat;
 use App\Modules\Support\Models\SupportSession;
+use App\Modules\Updates\Services\AvailableUpdatesService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,11 +18,14 @@ use Illuminate\Support\Facades\DB;
  * - رفع حالة الاتصال إلى online عند التحوّل (عبر ConnectionStatusService).
  * - التفعيل الآلي عند أول نبضة من pending_activation مع ترخيص صالح (§6.1).
  * - الاستجابة: حالة التثبيت، رمز الترخيص الموقّع إن تغيّر kid، معرفات الأوامر المعلقة،
- *   الفواصل الزمنية الحالية — التحديثات المتاحة [] في v1 (نطاق M9، موثق).
+ *   الفواصل الزمنية الحالية — والتحديثات المتاحة من M9 (§7.3/§8-M9).
  */
 final class RecordHeartbeatAction
 {
-    public function __construct(private readonly ConnectionStatusService $connectionStatus) {}
+    public function __construct(
+        private readonly ConnectionStatusService $connectionStatus,
+        private readonly AvailableUpdatesService $availableUpdates,
+    ) {}
 
     /**
      * @param  array<string, mixed>|null  $metrics  مقاييس محدودة الحجم (≤ 4KB)
@@ -112,7 +116,9 @@ final class RecordHeartbeatAction
             'pending_commands' => $pendingCommandIds->all(),
             // جلسات الدعم النشطة — M8 (§7.6)
             'support_sessions' => $activeSupportSessions,
-            'available_updates' => [], // نطاق M9 — القناة جاهزة والقائمة فارغة في v1
+            // التحديثات المتاحة — M9 (§7.3/§4.13): الإصدارات المنشورة الأحدث
+            // من إصدار النشر الحالي، مع حالة الموافقة والإلزامية المحسوبة
+            'available_updates' => $this->availableUpdates->forInstallation($installation),
             'activated_on_heartbeat' => $activated,
         ];
     }

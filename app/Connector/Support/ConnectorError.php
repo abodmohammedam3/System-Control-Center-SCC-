@@ -26,6 +26,10 @@ enum ConnectorError: string
     case CommandExpired = 'COMMAND_EXPIRED'; // [+]
     case SessionNotActive = 'SESSION_NOT_ACTIVE'; // [+ M8]
     case SupportScopeNotAllowed = 'SUPPORT_SCOPE_NOT_ALLOWED'; // [+ M8]
+    case UpdateReleaseUnknown = 'UPDATE_RELEASE_UNKNOWN'; // [+ M9]
+    case UpdateComponentUnknown = 'UPDATE_COMPONENT_UNKNOWN'; // [+ M9]
+    case UpdateNotApproved = 'UPDATE_NOT_APPROVED'; // [+ M9]
+    case UpdateAlreadyInstalled = 'UPDATE_ALREADY_INSTALLED'; // [+ M9]
     case InternalError = 'INTERNAL_ERROR'; // [+]
 
     /** حالة HTTP المقابلة للكود — موثقة في OPENAPI.yaml. */
@@ -34,12 +38,14 @@ enum ConnectorError: string
         return match ($this) {
             self::InvalidSignature, self::CredentialUnusable => 401,
             self::ClockSkew, self::MissingHeaders => 400,
-            self::ReplayDetected, self::IdempotencyConflict, self::CommandExpired, self::SessionNotActive => 409,
+            self::ReplayDetected, self::IdempotencyConflict, self::CommandExpired, self::SessionNotActive,
+            self::UpdateAlreadyInstalled => 409,
             self::InstallationSuspended, self::LicenseExpired, self::DeviceBlocked,
-            self::DeviceLimitReached, self::FeatureNotEnabled, self::SupportScopeNotAllowed => 403,
+            self::DeviceLimitReached, self::FeatureNotEnabled, self::SupportScopeNotAllowed,
+            self::UpdateNotApproved => 403,
             self::RateLimited => 429,
             self::ValidationError => 422,
-            self::NotFound => 404,
+            self::UpdateReleaseUnknown, self::UpdateComponentUnknown, self::NotFound => 404,
             self::InternalError => 500,
         };
     }

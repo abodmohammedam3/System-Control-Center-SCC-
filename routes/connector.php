@@ -6,6 +6,7 @@ use App\Connector\Http\Controllers\HandshakeController;
 use App\Connector\Http\Controllers\HeartbeatController;
 use App\Connector\Http\Controllers\LicenseController;
 use App\Connector\Http\Controllers\SupportSessionsController;
+use App\Connector\Http\Controllers\UpdatesController;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -56,4 +57,10 @@ Route::prefix('api/connector/v1')
             ->middleware('connector.idempotency')
             ->where('sessionId', '[A-Za-z0-9]{10,40}')
             ->name('connector.support.events');
+
+        // تقارير التحديث — M9 (خطة التنفيذ §4.9/§8-M9): بدء/نجاح/فشل مع فرض
+        // «لا تثبيت صامت» خادمياً — أي بدء دون موافقة عميل معتمدة يرفض UPDATE_NOT_APPROVED.
+        Route::post('/updates/report', [UpdatesController::class, 'store'])
+            ->middleware('connector.idempotency')
+            ->name('connector.updates.report');
     });

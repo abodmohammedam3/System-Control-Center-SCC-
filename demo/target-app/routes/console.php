@@ -166,6 +166,58 @@ Artisan::command('scc:support-event {session_id} {type}', function (string $sess
     $this->info($response['data']['event']['type'].' ['.$response['data']['event']['scope'].'] recorded at '.$response['data']['event']['occurred_at']);
 })->purpose('تسجيل حدث دعم ضمن Scopes الجلسة — الأنواع الخارجية ترفض خادمياً');
 
+// التحديثات — M9 (خطة التنفيذ §8-M9؛ مسار E2E-E): عرض التحديثات المتاحة من
+// النبضة مع حالة الموافقة والإلزامية، وتقرير بدء/نجاح/فشل التحديث — SCC يرفض
+// خادمياً أي بدء دون موافقة عميل معتمدة (UPDATE_NOT_APPROVED — لا تثبيت صامت).
+Artisan::command('scc:updates', function () use ($scc): void {
+    $response = $scc()->heartbeat(['health' => 'ok']);
+
+    if (! $response['ok']) {
+        $this->error('Heartbeat failed: '.($response['error']['code'] ?? '?'));
+
+        return;
+    }
+
+    $updates = $response['data']['available_updates'] ?? [];
+
+    if ($updates === []) {
+        $this->info('No available updates.');
+
+        return;
+    }
+
+    $rows = array_map(fn (array $update): array => [
+        $update['release_id'],
+        $update['component_name'] ?? '-',
+        ($update['current_version'] ?? '-').' → '.$update['target_version'],
+        $update['channel'],
+        ! empty($update['is_mandatory']) ? 'mandatory' : 'optional',
+        $update['approval_status'],
+    ], $updates);
+
+    $this->table(['release_id', 'component', 'version', 'channel', 'mandatory', 'approval'], $rows);
+})->purpose('عرض التحديثات المتاحة لحالة التثبيت من النبضة الأخيرة');
+
+Artisan::command('scc:report-update {release_id} {component_id} {status} {--error=}', function (string $release_id, string $component_id, string $status, ?string $error) use ($scc): void {
+    if (! in_array($status, ['started', 'succeeded', 'failed'], true)) {
+        $this->error('status must be started | succeeded | failed');
+
+        return;
+    }
+
+    $response = $scc()->reportUpdate($release_id, $component_id, $status, $error);
+
+    if (! $response['ok']) {
+        $this->error('Report rejected: '.($response['error']['code'] ?? '?').' — '.($response['error']['message'] ?? ''));
+
+        return;
+    }
+
+    $this->info('Update report ['.$response['data']['report']['status'].'] recorded — '
+        .$response['data']['previous_version'].' → '.$response['data']['target_version']
+        .' at '.$response['data']['reported_at']);
+})->purpose('تقرير بدء/نجاح/فشل تحديث — البدء بدون موافقة معتمدة يرفض خادمياً');
+
 // مجدول اختياري — إن دعمت الاستضافة Cron/Queue (خطة التنفيذ §4.7: Heartbeat انتهازياً
 // عند طلبات التطبيق، والجدولة اختيارية إن دعمت البيئة).
 Schedule::command('scc:heartbeat')->everyFiveMinutes();

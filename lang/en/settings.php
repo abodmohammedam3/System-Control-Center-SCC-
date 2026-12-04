@@ -24,6 +24,7 @@ return [
         'api_rate_limit_per_min' => 'API rate limit per minute',
         'clock_skew_sec' => 'Allowed clock skew (seconds)',
         'billing_default_currency' => 'Default billing currency',
+        'update_approval_ttl_hours' => 'Update approval link validity (hours)',
     ],
     'note' => 'Times are stored in UTC. Defaults per build spec section 11.',
 ];

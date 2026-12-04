@@ -38,6 +38,8 @@ return [
             // قناة Connector (M6): احتفاظ heartbeats ومهلة انتظار نتيجة الأمر
             'heartbeats_retention_days' => ['type' => 'integer', 'min' => 30, 'max' => 730],
             'connector_command_ttl_hours' => ['type' => 'integer', 'min' => 1, 'max' => 720],
+            // الإصدارات والتحديثات (M9): مهلة صلاحية رابط موافقة العميل على التحديث
+            'update_approval_ttl_hours' => ['type' => 'integer', 'min' => 1, 'max' => 720],
         ],
     ],
 

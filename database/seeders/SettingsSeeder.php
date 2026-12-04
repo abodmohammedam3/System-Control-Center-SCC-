@@ -28,6 +28,8 @@ class SettingsSeeder extends Seeder
         // قناة Connector (M6) — سياسة الاحتفاظ ومهلة الأوامر (خطة التنفيذ §4.10/§11)
         'heartbeats_retention_days' => 90,
         'connector_command_ttl_hours' => 168,
+        // الإصدارات والتحديثات (M9) — مهلة رابط موافقة العميل على التحديث (§4.13)
+        'update_approval_ttl_hours' => 72,
     ];
 
     public function run(): void

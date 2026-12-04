@@ -99,6 +99,11 @@ class RolesAndPermissionsSeeder extends Seeder
         ['name' => 'support.request', 'title' => 'طلب جلسة دعم وبدؤها وإنهاؤها وإلغاؤها', 'module' => 'support'],
         ['name' => 'support.terminate', 'title' => 'الإنهاء اليدوي الإداري لجلسة دعم نشطة', 'module' => 'support'],
         ['name' => 'support.authorizations.manage', 'title' => 'إنشاء وإلغاء التفويضات المسبقة', 'module' => 'support'],
+        // صلاحيات M9 — الإصدارات (خطة التنفيذ §4.13/§8-M9، مواصفات البناء §9.2)
+        ['name' => 'releases.view', 'title' => 'عرض الإصدارات ولوحة توزيع التحديثات وتقارير التنفيذ', 'module' => 'releases'],
+        ['name' => 'releases.create', 'title' => 'تسجيل إصدار جديد لمكون منتج', 'module' => 'releases'],
+        ['name' => 'releases.update', 'title' => 'تعديل إصدار ونشره وسحبه', 'module' => 'releases'],
+        ['name' => 'updates.request', 'title' => 'طلب موافقة العميل على تحديث وإلغاء الطلب', 'module' => 'releases'],
     ];
 
     /**
@@ -132,6 +137,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 'devices.view', 'devices.unregister', 'devices.block', 'devices.unblock',
                 // M8: الدعم الفني — الطلب والبدء والإنهاء اليدوي وإدارة التفويضات المسبقة (§9.2)
                 'support.view', 'support.request', 'support.terminate', 'support.authorizations.manage',
+                // M9: الإصدارات والتحديثات — تسجيل ونشر وسحب الإصدارات وطلب موافقات العملاء (§9.2)
+                'releases.view', 'releases.create', 'releases.update', 'updates.request',
             ],
         ],
         'support_agent' => [
@@ -147,6 +154,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 'devices.view',
                 // M8: الدعم يطلب جلسات الدعم ويبدأها ويحدثها وفق Scopes الجلسة فقط (§9.2)
                 'support.view', 'support.request',
+                // M9: الدعم يعرض الإصدارات وحالات التحديثات دون إدارة (§9.2: عرض الأنظمة والحالات)
+                'releases.view',
             ],
         ],
         'finance_officer' => [
@@ -176,6 +185,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 'devices.view',
                 // M8: قراءة جلسات الدعم وسجلها فقط
                 'support.view',
+                // M9: قراءة الإصدارات ولوحة التحديثات والتقارير فقط
+                'releases.view',
             ],
         ],
     ];

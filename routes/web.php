@@ -24,11 +24,14 @@ use App\Modules\Monitoring\Http\Controllers\MonitoringController;
 use App\Modules\Products\Http\Controllers\ProductComponentController;
 use App\Modules\Products\Http\Controllers\ProductController;
 use App\Modules\Products\Http\Controllers\ProductFeatureController;
+use App\Modules\Releases\Http\Controllers\ReleaseController;
 use App\Modules\Settings\Http\Controllers\SettingsController;
 use App\Modules\Subscriptions\Http\Controllers\SubscriptionController;
 use App\Modules\Support\Http\Controllers\SupportApprovalController;
 use App\Modules\Support\Http\Controllers\SupportAuthorizationController;
 use App\Modules\Support\Http\Controllers\SupportSessionController;
+use App\Modules\Updates\Http\Controllers\UpdateApprovalController;
+use App\Modules\Updates\Http\Controllers\UpdateApprovalPublicController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -53,6 +56,18 @@ Route::get('/support/approval/{session}/{token}', [SupportApprovalController::cl
 Route::post('/support/approval/{session}/{token}', [SupportApprovalController::class, 'decide'])
     ->middleware(['signed', 'throttle:10,1'])
     ->name('support.approval.decide');
+
+// مسار الموافقة العام على التحديثات — M9 (خطة التنفيذ §1.3/§4.13): نفس نمط M8 —
+// رابط موقّع أحادي الاستخدام لجهة اتصال العميل دون حساب دخول، خارج وسيط الإدارة
+// بالكامل. التحقق المزدوج: توقيع signed + رمز عشوائي يستهلك ذرياً
+// (DecideUpdateApprovalAction) — لا تحديث يبدأ دون قرار موثق.
+Route::get('/updates/approval/{approval}/{token}', [UpdateApprovalPublicController::class, 'show'])
+    ->middleware(['signed', 'throttle:10,1'])
+    ->name('updates.approval.show');
+
+Route::post('/updates/approval/{approval}/{token}', [UpdateApprovalPublicController::class, 'decide'])
+    ->middleware(['signed', 'throttle:10,1'])
+    ->name('updates.approval.decide');
 
 Route::post('/logout', [LoginController::class, 'destroy'])
     ->middleware('auth')
@@ -520,4 +535,42 @@ Route::middleware(['auth', 'user.active', 'iam.session'])->group(function (): vo
     Route::get('/billing/reports', [BillingReportController::class, 'index'])
         ->middleware('permission:billing.reports.view')
         ->name('billing.reports.index');
+
+    // الإصدارات (M9) — تسجيل الإصدارات وربطها بالمكونات؛ لا مسارات حذف —
+    // السحب انتقال حالة موثق بسبب إلزامي (خطة التنفيذ §4.13/§8-M9، §9.2)
+    Route::get('/releases', [ReleaseController::class, 'index'])
+        ->middleware('permission:releases.view')
+        ->name('releases.index');
+
+    Route::middleware('permission:releases.create')->group(function (): void {
+        Route::get('/releases/create', [ReleaseController::class, 'create'])->name('releases.create');
+        Route::post('/releases', [ReleaseController::class, 'store'])->name('releases.store');
+    });
+
+    Route::get('/releases/{release}', [ReleaseController::class, 'show'])
+        ->middleware('permission:releases.view')
+        ->name('releases.show');
+
+    Route::middleware('permission:releases.update')->group(function (): void {
+        Route::get('/releases/{release}/edit', [ReleaseController::class, 'edit'])->name('releases.edit');
+        Route::put('/releases/{release}', [ReleaseController::class, 'update'])->name('releases.update');
+        Route::post('/releases/{release}/publish', [ReleaseController::class, 'publish'])->name('releases.publish');
+        Route::post('/releases/{release}/withdraw', [ReleaseController::class, 'withdraw'])->name('releases.withdraw');
+    });
+
+    // التحديثات والموافقات (M9) — لوحة التوزيع وتقارير التنفيذ؛ طلب موافقة العميل
+    // عبر updates.request فقط، والإلغاء بسبب إلزامي (خطة التنفيذ §8-M9)
+    Route::get('/updates', [UpdateApprovalController::class, 'index'])
+        ->middleware('permission:releases.view')
+        ->name('updates.index');
+
+    Route::middleware('permission:updates.request')->group(function (): void {
+        Route::get('/updates/approvals/create', [UpdateApprovalController::class, 'create'])->name('updates.approvals.create');
+        Route::post('/updates/approvals', [UpdateApprovalController::class, 'store'])->name('updates.approvals.store');
+        Route::post('/updates/approvals/{approval}/cancel', [UpdateApprovalController::class, 'cancel'])->name('updates.approvals.cancel');
+    });
+
+    Route::get('/updates/approvals/{approval}', [UpdateApprovalController::class, 'show'])
+        ->middleware('permission:releases.view')
+        ->name('updates.approvals.show');
 });

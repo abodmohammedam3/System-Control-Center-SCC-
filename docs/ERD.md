@@ -180,7 +180,7 @@
 
 أعمدة M6 على `installations`: `connection_status` (مشتق، مفهرس), `last_heartbeat_at`, `last_seen_ip`, `connector_version`, `connector_components` JSON, `environment_meta` JSON, `handshake_at`.
 
-من مجال §5.6: `devices` منشأة فعلياً في M7 (SCC-ADR-022)؛ المؤجل: `alerts` (M10 وفق §8-M10)، وجداول التحديث إلى M9.
+من مجال §5.6: `devices` منشأة فعلياً في M7 (SCC-ADR-022)؛ المؤجل: `alerts` (M10 وفق §8-M10). جداول التحديث منشأة فعلياً في M9 (§7).
 
 علاقات M6: Installation 1—N Heartbeat؛ Installation 1—N ConnectionStatusHistory؛ Installation 1—N ConnectorCommand؛ ConnectorCommand N—1 User (created_by، users.id داخلي bigint — ADR-019).
 
@@ -197,4 +197,20 @@
 
 علاقات M8: Installation 1—N SupportSession؛ Installation 1—N SupportAuthorization؛ SupportSession 1—N SupportEvent؛ SupportSession 1—1 SupportApprovalToken؛ SupportSession N—1 SupportAuthorization (عند الاستخدام)؛ SupportSession/SupportEvent مرتبطة بأحداث Audit عبر support_session_id.
 
-من مجال §5.7: `update_approvals` و`update_reports` إلى M9 (نطاق M9 وفق §8-M9).
+من مجال §5.7: `update_approvals` و`update_reports` منشأتان فعلياً في M9 (SCC-ADR-024 — راجع §7 أدناه).
+
+## 7. جداول M9 المنشأة فعلياً (الإصدارات والتحديثات — SCC-ADR-024)
+
+| الجدول | الحقول الأساسية | ملاحظات |
+|---|---|---|
+| `releases` | id (ULID), product_id FK, component_id FK product_components, version (semver — تحقق صارم في Action), channel (stable/beta), notes, status (آلة §7: draft → released → withdrawn), is_mandatory, mandatory_after, download_url, checksum_sha256 (إلزامي مع الرابط — 64 hex), released_at, created_by FK users | قيد فريد `(product_id, component_id, version)`؛ فهرس `(product_id, status)` ضمني بالفريد + `channel` و`mandatory_after`؛ v1 بلا إصدارات على مستوى المنتج (كل إصدار موجّه لمكون — SCC-ADR-024) |
+| `update_approvals` | id (ULID), installation_id FK, release_id FK, status (آلة §7: pending → approved/rejected/expired/cancelled), requested_by FK users, approved_at, approved_via (approval_link), approval_deadline_at, consumed_at, decided_ip, cancelled_by FK users nullable, cancel_reason | فهرس `(installation_id, release_id, status)` و`approval_deadline_at` للانتهاء المجدول كل دقيقة؛ الموافقة المعتمدة صالحة حتى المهلة لاستقبال started وتستهلك عند أول succeeded |
+| `update_approval_tokens` | id (ULID), approval_id FK (cascade), token_hash unique (SHA-256 — الخام لا يخزن إطلاقاً §10), expires_at, consumed_at, consumed_ip, decision | نمط M8 حرفياً: الاستهلاك الذري بتحديث شرطي `consumed_at IS NULL` — أحادي الاستخدام مهما تسابق القراران |
+| `update_reports` | id (ULID), installation_id FK, component_id FK product_components, from_release_id FK nullable, to_release_id FK, update_approval_id FK nullable, status (started/succeeded/failed), error_summary ≤ 2000, source (connector), reported_at | صفوف إلحاقية بلا تعديل أو حذف؛ فهرس `(installation_id, to_release_id, reported_at)` و`reported_at`؛ from_release_id يسجل إشارة النشر الحالية لحظة التقرير |
+| `deployment_release_history` | id (ULID), deployment_id FK (cascade), from_release_id FK nullable, to_release_id FK, update_report_id FK nullable, changed_at | صف عند كل تغيير لإصدار النشر — التغيير الوحيد المسجل تقرير succeeded من القناة (لا تعديل يدوي خارجها) |
+
+تغيير M9 على `deployments`: عمود `installed_release_id` FK nullable إلى releases (nullOnDelete) — مؤجل من M3 عمداً إلى M9 (SCC-ADR-016 §1)؛ تقرير succeeded وحده يضبطه مع version.
+
+علاقات M9: Product 1—N Release؛ ProductComponent 1—N Release؛ Installation 1—N UpdateApproval؛ Release 1—N UpdateApproval/UpdateReport؛ Deployment 1—N DeploymentReleaseHistory؛ UpdateApproval 1—1 UpdateApprovalToken؛ UpdateReport N—1 UpdateApproval (سلسلة الإثبات).
+
+قواعد العرض المتاح (SCC-ADR-024): الإصدارات released حصراً تظهر في `available_updates`؛ والمقارنة دلالية عبر `Semver` — الإصدار غير القابل للتحليل لا يعرض متاحاً أبداً، وإصدار النشر غير المعروف (null) يعرض أحدث released للمكون حصراً.

@@ -92,6 +92,24 @@ signature = HMAC-SHA256(secret, message)   # hex صغيرة
 
 كما أن حمولة استجابة `/heartbeat` تتضمن الآن `support_sessions[]` للجلسات النشطة على التثبيت (المعرف، اسم الموظف، الـ Scopes، بدء/انتهاء، المتبقي، رمز الجلسة) — يلتقطها النظام المستهدف انتهازياً لعرض هوية الموظف وفرض حدود الجلسة محلياً.
 
+## 4.2 نقاط الإصدارات والتحديثات (M9 — SCC-ADR-024)
+
+| الطريقة والمسار | الوظيفة |
+|---|---|
+| POST /updates/report | تقرير بدء/نجاح/فشل تحديث — Idempotent خلف X-SCC-Idempotency-Key. الحاوية القانونية: أي started/succeeded يشرط موافقة عميل معتمدة داخل مهلتها وغير مستهلكة — وإلا `UPDATE_NOT_APPROVED` (403) («لا تثبيت صامت» — بند قبول M9). تقرير failed لا يشترط موافقة (لا ينفذ شيئاً). النجاح وحده يحدّث إصدار عملية النشر ويستهلك الموافقة ذرّياً — نجاح ثانٍ `UPDATE_ALREADY_INSTALLED` (409). الإصدار يجب أن يكون released ولمكون نشر فعلي في هذا التثبيت — وإلا `UPDATE_RELEASE_UNKNOWN` / `UPDATE_COMPONENT_UNKNOWN` (404 بلا كشف وجودي — IDOR-safe) |
+
+دورة التحديث الكاملة من جهة الـ Connector:
+
+1. النبضة تعيد `available_updates[]`: الإصدارات المنشورة (released) الأحدث دلالياً (Semver MAJOR.MINOR.PATCH) من إصدار عملية النشر الحالية — مع `current_version` و`target_version` و`is_mandatory` المحسوبة (معلمة أو تجاوز `mandatory_after`) و`approval_status` و`checksum_sha256` إن وُجد رابط توزيع.
+2. لا بدء دون موافقة: التحديث يبدأ فقط عندما تكون `approval_status = approved` — الموافقة تصدر من جهة العميل عبر رابط موقّع أحادي الاستخدام من SCC (بريد جهة الاتصال)، والفحص خادمي حصراً في SCC عند استقبال التقرير.
+3. التقرير: `started` بعد بدء التنفيذ المحلي، ثم `succeeded` أو `failed` مع `error_summary` وصفي ≤ 2000 حرف — الاستجابة تعيد `previous_version` و`target_version` (بند قبول M9: تظهر النتيجة والإصدار السابق والمستهدف).
+4. إعادة المحاولة آمنة: مفتاح Idempotency لكل تقرير (الافتراضي في الحزمة `update-{release_id}-{status}`)؛ فشل يسمح بإعادة بدء بنفس الموافقة؛ نجاح يستهلكها نهائياً.
+5. التحقق من سلامة الحزمة (إن وُجد download_url): مسؤولية الـ Connector محلياً قبل التنفيذ — مطابقة SHA-256 المعروضة في `available_updates`، ولا تنفيذ عند عدم المطابقة مع تقرير failed متوثق. SCC لا يدفع ملفات في v1 (§10 الحدود).
+
+أكواد خطأ M9 الجديدة: `UPDATE_RELEASE_UNKNOWN` (404)، `UPDATE_COMPONENT_UNKNOWN` (404)، `UPDATE_NOT_APPROVED` (403)، `UPDATE_ALREADY_INSTALLED` (409) — راجع OPENAPI.yaml.
+
+كما أن حمولة استجابة `/heartbeat` تتضمن الآن `available_updates[]` (المعرفات، الإصداران الحالي والمستهدف، القناة، الإلزامية، الملاحظات، رابط التنزيل والبصمة، حالة الموافقة) — المستهدفة في v1 كانت قائمة فارغة موثقة والآن منفذة بنطاق M9.
+
 ## 5. القائمة البيضاء المغلقة للأوامر (§7.4)
 
 `refresh_license`, `send_diagnostics_snapshot`, `enter_maintenance`, `exit_maintenance`, `check_for_update`, `revoke_local_credentials`, `end_support_session`.

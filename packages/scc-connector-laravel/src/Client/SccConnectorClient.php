@@ -98,6 +98,30 @@ class SccConnectorClient
     }
 
     /**
+     * تقرير تحديث — M9 (خطة التنفيذ §4.9: POST /updates/report؛ §8-M9:
+     * تسجيل بدء ونتيجة التحديث). SCC يفرض خادمياً أن أي بدء/نجاح يتطلب موافقة
+     * عميل معتمدة وغير مستهلكة — UPDATE_NOT_APPROVED وإلا. الإصدار المعرف
+     * يأتي من available_updates في النبضة؛ مفتاح Idempotency إلزامي عملياً
+     * لإعادة المحاولة الآمنة على فشل الشبكة (§4.8).
+     *
+     * @param  'started'|'succeeded'|'failed'  $status
+     */
+    public function reportUpdate(string $releaseId, string $componentId, string $status, ?string $errorSummary = null, ?string $idempotencyKey = null): array
+    {
+        return $this->send(
+            'POST',
+            '/updates/report',
+            array_filter([
+                'release_id' => $releaseId,
+                'component_id' => $componentId,
+                'status' => $status,
+                'error_summary' => $errorSummary,
+            ], fn ($value) => $value !== null),
+            idempotencyKey: $idempotencyKey ?? 'update-'.$releaseId.'-'.$status,
+        );
+    }
+
+    /**
      * إرسال موقّع واحد — يستخدم طبقة النقل المعرفة أو Laravel HTTP client.
      *
      * @return array{ok: bool, data: array|null, error: array|null, server_time: string}

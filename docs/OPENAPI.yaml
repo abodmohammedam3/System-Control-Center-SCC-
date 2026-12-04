@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: SCC Connector API
-  version: 1.0.0-m7
+  version: 1.0.0-m9
   description: >
-    مواصفة قناة Connector — الإصدار v1 على المسار /api/connector/v1 (مرحلتا M6/M7).
+    مواصفة قناة Connector — الإصدار v1 على المسار /api/connector/v1 (المراحل M6–M9).
     كل طلب موقّع HMAC-SHA256 بترويسات X-SCC-* (الصيغة موثقة في CONNECTOR_PROTOCOL.md §3
-    وSCC-ADR-021). كل الاستجابات بالغلاف الموحد Envelope. نقاط الأجهزة منفذة في M7 (SCC-ADR-022)؛ التحديثات وجلسات الدعم تُنفَّذ في مراحلها (M9/M8) على نفس المصادقة.
+    وSCC-ADR-021). كل الاستجابات بالغلاف الموحد Envelope. نقاط الأجهزة منفذة في M7 (SCC-ADR-022)،
+    جلسات الدعم في M8 (SCC-ADR-023)، وتقارير التحديث والتحديثات المتاحة في M9 (SCC-ADR-024)
+    على نفس المصادقة.
 servers:
   - url: /api/connector/v1
     description: قناة Connector (HTTPS إلزامي في الإنتاج)
@@ -20,6 +22,10 @@ tags:
     description: تسجيل وفحص وإلغاء تسجيل الأجهزة (M7)
   - name: commands
     description: Polling الأوامر وتقارير النتائج
+  - name: support
+    description: جلسات الدعم عن بُعد (M8)
+  - name: updates
+    description: تقارير التحديث والتحديثات المتاحة (M9)
 paths:
   /handshake:
     post:
@@ -387,6 +393,78 @@ paths:
         '404': { $ref: '#/components/responses/EnvelopeError' }
         '401': { $ref: '#/components/responses/EnvelopeError' }
         '422': { $ref: '#/components/responses/EnvelopeError' }
+
+  /updates/report:
+    post:
+      tags: [updates]
+      operationId: reportUpdate
+      summary: الإبلاغ عن بدء/نجاح/فشل تحديث — فرض «لا تثبيت صامت» خادمياً — Idempotent — M9 (§8-M9؛ SCC-ADR-024)
+      description: >
+        أي تقرير started/succeeded يشرط موافقة عميل معتمدة (approved) داخل مهلتها وغير
+        مستهلكة لنفس (التثبيت، الإصدار) — وإلا UPDATE_NOT_APPROVED (403). النجاح وحده
+        يحدّث إصدار عملية النشر (installed_release_id/version) ويقيد deployment_release_history
+        ويستهلك الموافقة ذرّياً — تقرير نجاح ثانٍ → UPDATE_ALREADY_INSTALLED (409).
+        تقرير failed لا يشترط موافقة (فشل محاول بدء متوثق لا ينفذ شيئاً). الإصدار يجب أن
+        يكون released ولمكون نشر فعلي في هذا التثبيت — وإلا UPDATE_RELEASE_UNKNOWN /
+        UPDATE_COMPONENT_UNKNOWN (404 بلا كشف وجودي).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [release_id, component_id, status]
+              properties:
+                release_id:
+                  type: string
+                  minLength: 26
+                  maxLength: 26
+                  description: معرف الإصدار من available_updates في النبضة
+                component_id:
+                  type: string
+                  minLength: 26
+                  maxLength: 26
+                  description: معرف مكون عملية النشر المحدثة
+                status:
+                  type: string
+                  enum: [started, succeeded, failed]
+                error_summary:
+                  type: string
+                  maxLength: 2000
+                  nullable: true
+                  description: ملخص وصفي للفشل — لا محتوى سجلات ولا بيانات تشغيلية (FR-DB-005)
+      responses:
+        '200':
+          description: التقرير المسجل — مع الإصدار السابق والمستهدف (بند قبول M9)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/UpdateReportData'
+        '403':
+          description: UPDATE_NOT_APPROVED — لا موافقة موثقة (لا تثبيت صامت)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '409':
+          description: UPDATE_ALREADY_INSTALLED — التحديث المنفذ لا يعاد دون إصدار جديد
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '404':
+          description: UPDATE_RELEASE_UNKNOWN / UPDATE_COMPONENT_UNKNOWN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '401': { $ref: '#/components/responses/EnvelopeError' }
+        '422': { $ref: '#/components/responses/EnvelopeError' }
 components:
   securitySchemes:
     SccSignature:
@@ -530,8 +608,11 @@ components:
           description: معرفات الأوامر القابلة للسحب (السحب عبر GET /commands)
         available_updates:
           type: array
-          items: {}
-          description: فارغة في v1 — نطاق M9
+          items:
+            $ref: '#/components/schemas/AvailableUpdate'
+          description: >-
+            التحديثات المتاحة — M9 (SCC-ADR-024): الإصدارات المنشورة الأحدث
+            دلالياً من إصدار النشر الحالي مع حالة الموافقة والإلزامية المحسوبة
         activated_on_heartbeat: { type: boolean }
     LicenseData:
       type: object
@@ -613,3 +694,38 @@ components:
       properties:
         max_devices: { type: integer, nullable: true, minimum: 1 }
         active_devices: { type: integer }
+    AvailableUpdate:
+      type: object
+      description: بند تحديث متاح — M9 (§4.13/§8-M9؛ SCC-ADR-024)
+      properties:
+        release_id: { type: string }
+        component_id: { type: string }
+        component_name: { type: string, nullable: true }
+        current_version: { type: string, nullable: true, description: إصدار عملية النشر الحالي — null إذا لم يُبلغConnector بعد }
+        target_version: { type: string }
+        channel: { type: string, enum: [stable, beta] }
+        is_mandatory:
+          type: boolean
+          description: الإلزامية الفعلية المحسوبة خادمياً — is_mandatory أو تجاوز mandatory_after
+        mandatory_after: { type: string, format: date-time, nullable: true }
+        notes: { type: string, nullable: true }
+        download_url: { type: string, nullable: true, description: بيانات وصفية فقط — SCC لا يدفع ملفات في v1 }
+        checksum_sha256: { type: string, nullable: true, description: إلزامي عند وجود download_url }
+        approval_status:
+          type: string
+          enum: [none, pending, approved, rejected, expired, cancelled]
+          description: حالة أحدث موافقة لنفس (التثبيت، الإصدار) — started مسموح مع approved حصراً
+        approval_id: { type: string, nullable: true }
+    UpdateReportData:
+      type: object
+      properties:
+        report:
+          type: object
+          properties:
+            id: { type: string }
+            status: { type: string, enum: [started, succeeded, failed] }
+            component_id: { type: string }
+            release_id: { type: string }
+        previous_version: { type: string, nullable: true, description: إصدار النشر قبل التحديث — بند قبول M9 }
+        target_version: { type: string, description: الإصدار المستهدف — بند قبول M9 }
+        reported_at: { type: string, format: date-time }

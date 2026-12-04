@@ -7,6 +7,7 @@ use App\Modules\Licensing\Models\License;
 use App\Modules\Subscriptions\Actions\EvaluateSubscriptionStatusAction;
 use App\Modules\Subscriptions\Models\Subscription;
 use App\Modules\Support\Actions\ExpireSupportSessionsAction;
+use App\Modules\Updates\Actions\ExpireUpdateApprovalsAction;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -56,6 +57,14 @@ Schedule::call(function (): void {
 Schedule::call(fn (): array => app(ExpireSupportSessionsAction::class)())
     ->everyMinute()
     ->name('support.auto-expiry')
+    ->withoutOverlapping();
+
+// انتهاء موافقات التحديث المعلقة كل دقيقة — M9 (خطة التنفيذ §4.13؛ §11):
+// pending تجاوزت approval_deadline_at دون قرار → expired — لا يبدأ تحديث
+// بموافقة منتهية (بنود M9: لا تثبيت صامت).
+Schedule::call(fn (): int => app(ExpireUpdateApprovalsAction::class)())
+    ->everyMinute()
+    ->name('updates.approval-expiry')
     ->withoutOverlapping();
 
 Artisan::command('inspire', function () {
