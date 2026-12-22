@@ -26,9 +26,9 @@ SCC مستقل عن أنظمة العملاء — الاتصال دائمًا Ou
 
 | الطبقة | الاختيار |
 |---|---|
-| Backend | PHP 8.4 + Laravel 13.45 |
+| Backend | PHP 8.2+ + Laravel 12.78 |
 | قاعدة البيانات | SQLite للتطوير والاختبارات محليًا — MySQL 8 (utf8mb4) هدف الإنتاج |
-| الاختبارات | PHPUnit 12 |
+| الاختبارات | PHPUnit 11 |
 | جودة الكود | Pint (PSR-12) |
 | الواجهة | Blade + Bootstrap 5 RTL عبر CDN (SCC-ADR-007 Accepted) |
 

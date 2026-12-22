@@ -180,7 +180,7 @@ final class ApprovalLinkTest extends TestCase
         $other = Installation::factory()->active()->create();
 
         // رابط صالح لجلسة أخرى لا يوفر وصولاً لهذه الجلسة — IDOR على المسار العام
-        $this->get($this->approvalUrl)->assertOk()->assertSee($this->installation->name, false);
+        $this->get($this->approvalUrl)->assertOk()->assertSee($this->installation->name);
         $this->assertStringNotContainsString($other->name, $this->approvalUrl);
     }
 

@@ -48,10 +48,10 @@ SCC Central Platform
 
 | الطبقة | الإصدار | ملاحظة |
 |---|---|---|
-| PHP | 8.4.14 | ثنائي static-php-cli في بيئة التطوير؛ حزم Debian 8.4 للإنتاج |
-| Laravel | 13.45.0 | آخر إصدار رئيسي مدعوم (SCC-ADR-004) |
+| PHP | 8.2.32 | ثنائي static-php-cli في بيئة التطوير؛ حزم Debian 8.2 للإنتاج |
+| Laravel | 12.78.0 | لتوافق بيئة العميل PHP 8.2 (SCC-ADR-028) |
 | Composer | 2.11.3 | — |
-| PHPUnit | 12.5 | اختبارات على SQLite في الذاكرة |
+| PHPUnit | 11.5 | اختبارات على SQLite في الذاكرة |
 | Pint | 1.27 | فحص PSR-12 في CI |
 | DB محليًا | SQLite | تطوير واختبارات (SCC-ADR-005) |
 | DB إنتاج مستهدف | MySQL 8 utf8mb4 | يُثبت التوافق قبل M12 |

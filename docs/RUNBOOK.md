@@ -4,7 +4,7 @@
 
 ## 1. الإعداد المحلي (بيئة التطوير الحالية)
 
-بيئة التطوير: Debian 13 بلا root — PHP 8.4.14 ثنائي ثابت في `scripts/bin/php` خارج المستودع، وComposer PHAR في `scripts/composer.phar` خارج المستودع. لا أسرار في المستودع.
+بيئة التطوير: Debian 13 بلا root — PHP 8.2.32 ثنائي ثابت في `scripts/bin/php` خارج المستودع، وComposer PHAR في `scripts/composer.phar` خارج المستودع. لا أسرار في المستودع.
 
 ```bash
 # داخل مجلد المستودع
@@ -21,7 +21,7 @@ php artisan serve   # http://localhost:8000
 
 ## 2. الإنتاج المستهدف (مكتمل — M12)
 
-- PHP 8.4 (حزم Debian الرسمية) + Laravel 13.45.
+- PHP 8.2 (حزم Debian الرسمية) + Laravel 12.78 (توافق بيئة العميل — SCC-ADR-028).
 - MySQL 8 (utf8mb4): `.env.production.example` نقطة البداية (APP_DEBUG=false، SESSION_SECURE_COOKIE=true،
   QUEUE_CONNECTION=database). توافق Migrations مع MySQL مُراجَع ثابتًا بالكامل (SECURITY_REVIEW §6) —
   تشغيل `php artisan migrate` على خادم MySQL فعلي إجراء مطلوب قبل أول نشر (قبول مخاطر ر4).
@@ -365,7 +365,7 @@ php artisan scc:report-update {RELEASE_ID} {COMPONENT_ID} failed --error="checks
 
 ### لوحة التحكم
 - الأرقام مجمّعة من البيانات الفعلية مع Cache قصير 60 ثانية (`dashboard_expiry_window_days` يضبط نافذة «قريب الانتهاء» — 30 يوماً افتراضياً).
-- فحص سلامة SCC الذاتي: نقطة `/up` (Laravel 13 health) — استخدمها في مراقبة الـ Uptime الخارجية.
+- فحص سلامة SCC الذاتي: نقطة `/up` (نقطة health في Laravel) — استخدمها في مراقبة الـ Uptime الخارجية.
 
 ## 12. عزل العملاء في Demo Target App (M11 — SCC-ADR-026)
 

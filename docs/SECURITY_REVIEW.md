@@ -84,8 +84,8 @@ $ composer audit --format=summary
 No security vulnerability advisories found.
 ```
 
-- 111 حزمة في `composer.lock`؛ الإطار `laravel/framework v13.45.0`؛ PHPUnit 12.5.45.
-- الحزم المباشرة: laravel/framework، laravel/pint، laravel/tinker، laravel/pail، laravel/pao،
+- 111 حزمة في `composer.lock`؛ الإطار `laravel/framework v12.78.0`؛ PHPUnit 11.5.58 (تخفيض التوافق SCC-ADR-028).
+- الحزم المباشرة: laravel/framework، laravel/pint، laravel/tinker، laravel/pail،
   fakerphp/faker، mockery/mockery، nunomaduro/collision، phpunit/phpunit، وحزمة `scc/scc-connector-laravel`
   المحلية (path repository) — لا تبعيات جديدة أُضيفت في M12 (سياسة ADR-009).
 - التوصية التشغيلية: `composer audit` ضمن CI عند كل تغيير للقفل — موثق في RUNBOOK §3.
